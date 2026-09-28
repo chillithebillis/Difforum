@@ -56,7 +56,7 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "## AnimateDiff on any video\n\nThe real AnimateDiff look over a clip you already have (MiniMax H3, LTX, live action): an SD1.5 model with an AnimateDiff motion module re-draws the clip 16 frames at a time, while depth and edge ControlNets taken from the clip keep its motion and composition.\n\n- Needs [AnimateDiff-Evolved](https://github.com/Kosinkadink/ComfyUI-AnimateDiff-Evolved), an SD1.5 checkpoint, a motion module (`v3_sd15_mm.ckpt`, or AnimateLCM for speed) and SD1.5 depth / canny ControlNets.\n- `denoise` 0.55 keeps the clip, 0.75 is the classic AnimateDiff re-draw.\n- Switch **AnimateDiff** off for per-frame img2img: the flickering Deforum / Disco look.\n- SD1.5 works at ~0.3 MP; **Upscale 2K** brings it to delivery size."
+    "## AnimateDiff on any video\n\nThe real AnimateDiff look over a clip you already have (MiniMax H3, LTX, live action): an SD1.5 model with an AnimateDiff motion module re-draws the clip 16 frames at a time, while depth and edge ControlNets taken from the clip keep its motion and composition.\n\n- Needs [AnimateDiff-Evolved](https://github.com/Kosinkadink/ComfyUI-AnimateDiff-Evolved), an SD1.5 checkpoint, a motion module (`v3_sd15_mm.ckpt`; template 15 is the fast AnimateLCM version) and SD1.5 depth / canny ControlNets.\n- `denoise` 0.55 keeps the clip, 0.75 is the classic AnimateDiff re-draw.\n- Switch **AnimateDiff** off for per-frame img2img: the flickering Deforum / Disco look.\n- SD1.5 works at ~0.3 MP; **Upscale 2K** brings it to delivery size."
    ]
   },
   {
