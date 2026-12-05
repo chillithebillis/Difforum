@@ -262,3 +262,47 @@ def test_tween_hold_is_stop_motion():
             assert torch.equal(frames[4], frames[3])
         if tween == "crossfade":
             assert torch.allclose(frames[1], frames[0] * 2 / 3 + frames[3] / 3, atol=1e-5)
+
+
+def test_control_maps_steady_depth_soft_line_and_mask():
+    from difforum.nodes.controlmaps import DifforumControlMaps
+    n, h, w = 6, 48, 64
+    frames = torch.rand(1, h, w, 3).repeat(n, 1, 1, 1)
+    # per-frame estimator output whose range drifts (the "breathing" the node removes)
+    base = torch.linspace(0, 1, w).view(1, 1, w, 1).expand(n, h, w, 3).clone()
+    depth = torch.stack([base[i] * (0.5 + 0.1 * i) for i in range(n)])
+    mask = torch.zeros(n, h, w)
+    mask[:, 10:38, 20:44] = 1
+    d, ln, comb, m, info = DifforumControlMaps().run(frames, "clip", 0.0, "xdog", 0.8, 1.0, 0.6, 0.25,
+                                                      depth=depth, mask=mask, outside_line=0.0,
+                                                      outside_depth_blur=0.0, mask_feather=0.0)
+    assert d.shape == (n, h, w, 3) and ln.shape == (n, h, w, 3) and comb.shape == (n, h, w, 3)
+    assert float(d.max()) <= 1 and float(ln.max()) <= 0.6 + 1e-6
+    assert float(ln[:, :5].abs().sum()) == 0.0        # no line outside the mask
+    assert "depth clip" in info and m.shape == (n, h, w)
+    # frame mode stretches every frame; clip mode keeps their relative brightness
+    df, *_ = DifforumControlMaps().run(frames, "frame", 0.0, "none", 0.8, 0.0, 0.6, 0.0, depth=depth)
+    assert abs(float(df[0].mean()) - float(df[-1].mean())) < 0.02
+    assert float(d[-1].mean()) > float(d[0].mean()) + 0.1
+
+
+def test_control_maps_temporal_smoothing_reduces_flicker():
+    from difforum.nodes.controlmaps import DifforumControlMaps
+    g = torch.Generator().manual_seed(0)
+    frames = torch.rand(1, 48, 64, 3, generator=g).repeat(8, 1, 1, 1)
+    noisy = torch.rand(8, 48, 64, 3, generator=g)
+    d0, *_ = DifforumControlMaps().run(frames, "off", 0.0, "none", 0.8, 0.0, 0.6, 0.0, depth=noisy)
+    d1, *_ = DifforumControlMaps().run(frames, "off", 0.8, "none", 0.8, 0.0, 0.6, 0.0, depth=noisy)
+    jitter = lambda x: float((x[1:] - x[:-1]).abs().mean())  # noqa: E731
+    assert jitter(d1) < 0.5 * jitter(d0)
+
+
+def test_restyle_mask_feedback_runs():
+    from difforum.nodes.finish import DifforumRestyle
+    video = torch.rand(4, 32, 32, 3)
+    mask = torch.zeros(4, 32, 32)
+    mask[:, 8:24, 8:24] = 1
+    frames, _ = DifforumRestyle().run(video, StubModel(), _c(), _c(), StubVAE(), "custom", 0.5, 8, 5.0,
+                                      "euler", "normal", 1, 32, 0, engine=_FakeEngine(), mask=mask,
+                                      mask_feedback=0.9)
+    assert frames.shape == (4, 32, 32, 3)

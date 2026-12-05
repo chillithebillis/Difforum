@@ -651,7 +651,7 @@
    "type": "UNETLoader",
    "pos": [
     24,
-    1126
+    1131
    ],
    "size": [
     420,
@@ -684,7 +684,7 @@
    "type": "CLIPLoader",
    "pos": [
     24,
-    1272
+    1277
    ],
    "size": [
     420,
@@ -718,7 +718,7 @@
    "type": "VAELoader",
    "pos": [
     24,
-    1438
+    1443
    ],
    "size": [
     420,
@@ -753,7 +753,7 @@
    "type": "VAELoader",
    "pos": [
     24,
-    1554
+    1559
    ],
    "size": [
     420,
@@ -786,7 +786,7 @@
    "type": "CheckpointLoaderSimple",
    "pos": [
     24,
-    1670
+    1675
    ],
    "size": [
     360,
@@ -838,7 +838,7 @@
    "type": "CLIPTextEncode",
    "pos": [
     484,
-    1126
+    1131
    ],
    "size": [
     400,
@@ -878,7 +878,7 @@
    "type": "CLIPTextEncode",
    "pos": [
     484,
-    1302
+    1307
    ],
    "size": [
     400,
@@ -1249,7 +1249,7 @@
    ],
    "size": [
     360,
-    840
+    885
    ],
    "flags": {},
    "order": 25,
@@ -1314,6 +1314,11 @@
      "name": "prev_frame",
      "type": "IMAGE",
      "link": null
+    },
+    {
+     "name": "mask",
+     "type": "MASK",
+     "link": null
     }
    ],
    "outputs": [
@@ -1360,6 +1365,7 @@
     "seed",
     0.3,
     "flow",
+    0.7,
     ""
    ],
    "title": "Restyle (keyframe polish)"
@@ -1466,7 +1472,7 @@
    "type": "LoraLoaderModelOnly",
    "pos": [
     1302,
-    1126
+    1131
    ],
    "size": [
     360,
@@ -1507,7 +1513,7 @@
    "type": "MarkdownNote",
    "pos": [
     1002,
-    1512
+    1517
    ],
    "size": [
     360,
@@ -1530,7 +1536,7 @@
    "type": "ModelPreviewOverrideKJ",
    "pos": [
     1402,
-    1512
+    1517
    ],
    "size": [
     380,
@@ -1584,7 +1590,7 @@
    "type": "BasicGuider",
    "pos": [
     2002,
-    1126
+    1131
    ],
    "size": [
     220,
@@ -1625,7 +1631,7 @@
    "type": "RandomNoise",
    "pos": [
     1002,
-    1126
+    1131
    ],
    "size": [
     260,
@@ -1659,7 +1665,7 @@
    "type": "KSamplerSelect",
    "pos": [
     1002,
-    1272
+    1277
    ],
    "size": [
     260,
@@ -1691,7 +1697,7 @@
    "type": "BasicScheduler",
    "pos": [
     1702,
-    1126
+    1131
    ],
    "size": [
     260,
@@ -1731,7 +1737,7 @@
    "type": "SamplerCustomAdvanced",
    "pos": [
     2262,
-    1126
+    1131
    ],
    "size": [
     260,
@@ -1793,7 +1799,7 @@
    "type": "MarkdownNote",
    "pos": [
     2880,
-    1126
+    1131
    ],
    "size": [
     380,
@@ -1816,7 +1822,7 @@
    "type": "LTXVSeparateAVLatent",
    "pos": [
     3300,
-    1126
+    1131
    ],
    "size": [
     240,
@@ -1860,7 +1866,7 @@
    "type": "MinimaxH3LatentUpscaler3D",
    "pos": [
     3580,
-    1126
+    1131
    ],
    "size": [
     340,
@@ -1905,7 +1911,7 @@
    "type": "LTXVConcatAVLatent",
    "pos": [
     3960,
-    1126
+    1131
    ],
    "size": [
     240,
@@ -1947,7 +1953,7 @@
    "type": "Difforum_H3RefineGuides",
    "pos": [
     4240,
-    1126
+    1131
    ],
    "size": [
     300,
@@ -2001,7 +2007,7 @@
    "type": "BasicGuider",
    "pos": [
     4580,
-    1126
+    1131
    ],
    "size": [
     220,
@@ -2043,7 +2049,7 @@
    "type": "KSamplerSelect",
    "pos": [
     2880,
-    1542
+    1547
    ],
    "size": [
     260,
@@ -2075,7 +2081,7 @@
    "type": "ManualSigmas",
    "pos": [
     2880,
-    1658
+    1663
    ],
    "size": [
     300,
@@ -2108,7 +2114,7 @@
    "type": "SamplerCustomAdvanced",
    "pos": [
     4840,
-    1126
+    1131
    ],
    "size": [
     260,
@@ -2172,7 +2178,7 @@
    "type": "VAEDecode",
    "pos": [
     2562,
-    1126
+    1131
    ],
    "size": [
     200,
@@ -2213,7 +2219,7 @@
    "type": "VAEDecodeAudio",
    "pos": [
     2562,
-    1242
+    1247
    ],
    "size": [
     200,
@@ -2254,7 +2260,7 @@
    "type": "UpscaleModelLoader",
    "pos": [
     5218,
-    1126
+    1131
    ],
    "size": [
     320,
@@ -2287,7 +2293,7 @@
    "type": "Difforum_Upscale",
    "pos": [
     5578,
-    1126
+    1131
    ],
    "size": [
     320,
@@ -2340,7 +2346,7 @@
    "type": "CreateVideo",
    "pos": [
     6016,
-    1126
+    1131
    ],
    "size": [
     260,
@@ -2383,7 +2389,7 @@
    "type": "SaveVideo",
    "pos": [
     6316,
-    1126
+    1131
    ],
    "size": [
     480,
@@ -3046,7 +3052,7 @@
    "title": "Models",
    "bounding": [
     0,
-    1060,
+    1065,
     908,
     754
    ],
@@ -3087,7 +3093,7 @@
     7108,
     0,
     808,
-    950
+    995
    ],
    "color": "#b06634",
    "font_size": 22,
@@ -3098,7 +3104,7 @@
    "title": "3 · Render · MiniMax H3",
    "bounding": [
     978,
-    1060,
+    1065,
     1808,
     316
    ],
@@ -3111,7 +3117,7 @@
    "title": "Live Preview (TAEH3)",
    "bounding": [
     978,
-    1446,
+    1451,
     828,
     750
    ],
@@ -3124,7 +3130,7 @@
    "title": "H3 Latent Upscale (x2)",
    "bounding": [
     2856,
-    1060,
+    1065,
     2268,
     702
    ],
@@ -3137,7 +3143,7 @@
    "title": "Upscale 2K",
    "bounding": [
     5194,
-    1060,
+    1065,
     728,
     310
    ],
@@ -3150,7 +3156,7 @@
    "title": "Output",
    "bounding": [
     5992,
-    1060,
+    1065,
     828,
     530
    ],

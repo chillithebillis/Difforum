@@ -21,6 +21,12 @@ and the sampling noise can travel with the picture.
   source frame, which read as a mask error on cadence 2).
 - **`tween`** (cadence > 1): `flow` (bidirectional, smooth), `hold` (repeat the key: stop motion on
   twos / threes), `crossfade` (plain dissolve).
+- **Difforum · Control Maps**: steady control maps for any ControlNet. Depth normalised once for the
+  clip (no breathing) and smoothed along the motion; a soft XDoG pencil line instead of Canny texture;
+  `combined` = depth with the light line drawn in (single-input ControlNets); a subject `mask`
+  (SAM 3.1...) keeps full line on the subject and blurs the background depth. Templates 22 and 24 use it.
+- **Restyle `mask` + `mask_feedback`**: more feedback inside the subject mask, so the subject stays
+  itself while the background boils.
 - **Templates 24 / 25**: Flux.1 dev + style LoRA + ControlNet Union (depth), and Flux.2 Klein 4B.
 - **Prompt travel for LLM text encoders**: blends pad both prompts to the longer token length (a
   shorter prompt no longer cuts the longer one's concepts) and keep a merged attention mask.

@@ -502,7 +502,7 @@
    ],
    "size": [
     360,
-    840
+    885
    ],
    "flags": {},
    "order": 13,
@@ -567,6 +567,11 @@
      "name": "prev_frame",
      "type": "IMAGE",
      "link": null
+    },
+    {
+     "name": "mask",
+     "type": "MASK",
+     "link": null
     }
    ],
    "outputs": [
@@ -615,6 +620,7 @@
     "seed",
     0.3,
     "flow",
+    0.7,
     ""
    ]
   },
@@ -1052,7 +1058,7 @@
     2376,
     858,
     748,
-    950
+    995
    ],
    "color": "#a1309b",
    "font_size": 22,

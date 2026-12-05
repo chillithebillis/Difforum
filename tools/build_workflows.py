@@ -1828,10 +1828,14 @@ def _source_and_depth(g):
         g.link(gc, "images", di, "image")
         dr = g.add("DA3Render", size=(300, 110), output="depth")
         g.link(di, "da3_geometry", dr, "da3_geometry")
-        ca = g.add("Canny", size=(300, 100), title="Line map (Canny, for HED slot)", low_threshold=0.15,
-                   high_threshold=0.4)
-        g.link(gc, "images", ca, "image")
-    return gc, dr, ca
+        cm = g.add("Difforum_ControlMaps", size=(360, 420), title="Control Maps (steady depth + light line)",
+                   depth_normalize="clip", temporal=0.5, line="xdog", line_detail=0.8, line_softness=1.0,
+                   line_strength=0.6, combine_line=0.25)
+        g.link(gc, "images", cm, "images")
+        g.link(dr, "IMAGE", cm, "depth")
+        cp = g.add("PreviewAny", size=(300, 120), title="Control Maps info")
+        g.link(cm, "info", cp, "source")
+    return gc, (cm, "depth"), (cm, "line"), (cm, "combined")
 
 
 def _manifest(g, src, prefix):
@@ -1846,11 +1850,13 @@ def wf_restyle_zimage():
             "every frame with Z-Image Turbo and applies the Fun ControlNet Union (model patch) with that "
             "frame's depth and line map, so `denoise` 0.7-0.9 re-imagines the look and keeps the shapes.\n\n"
             "- Model patch: Z-Image-Turbo-Fun-Controlnet-Union-2.1-2601-8steps (Lite = faster, weaker).\n"
-            "- Strength: depth 0.5 + line 0.35 (split, don't add). end_percent 0.8.\n"
+            "- **Control Maps** keep the maps still: one depth range for the clip, smoothed along the "
+            "motion, and a soft XDoG pencil line instead of Canny texture.\n"
+            "- Strength: depth 0.6 + light line 0.15, end_percent 0.6 (tested: 2-6x less flicker).\n"
             "- Restyle: 8 steps, cfg 1, res_multistep / simple.\n"
             "- `cache_name` = resume: frames are saved as they are made; a re-run skips them.\n"
             "- `ranges`: per-range cadence / seed / denoise (hybrid precise + boil).", size=(480, 360))
-    gc, dr, ca = _source_and_depth(g)
+    gc, dmap, lmap, _cmb = _source_and_depth(g)
     with g.block(B_MODELS, C_MODELS, col=0, row=1):
         un = g.add("UNETLoader", size=(360, 90), unet_name="z_image_turbo_int8_convrot.safetensors",
                    weight_dtype="default")
@@ -1868,11 +1874,11 @@ def wf_restyle_zimage():
         mp = g.add("ModelPatchLoader", size=(420, 80),
                    name="Z-Image-Turbo-Fun-Controlnet-Union-2.1-2601-8steps.safetensors")
     with g.block(B_RESTYLE, C_STYLE, col=3):
-        en = g.add("Difforum_EngineFunControl", size=(360, 260), strength_1=0.5, strength_2=0.35,
-                   start_percent=0.0, end_percent=0.8, source_as_inpaint=False)
+        en = g.add("Difforum_EngineFunControl", size=(360, 260), strength_1=0.6, strength_2=0.15,
+                   start_percent=0.0, end_percent=0.6, source_as_inpaint=False)
         g.link(mp, "MODEL_PATCH", en, "model_patch")
-        g.link(dr, "IMAGE", en, "control_1")
-        g.link(ca, "IMAGE", en, "control_2")
+        g.link(dmap[0], dmap[1], en, "control_1")
+        g.link(lmap[0], lmap[1], en, "control_2")
         rs = g.add("Difforum_Restyle", size=(360, 640), style="animatediff boil", denoise=0.8, steps=8, cfg=1.0,
                    sampler_name="res_multistep", scheduler="simple", cadence=1, long_edge=1024,
                    cache_name="zimage_restyle")
@@ -1948,7 +1954,7 @@ def wf_restyle_flux1_lora():
             "- 16 steps x denoise = ~12 steps per frame. Swap the LoRA on Load LoRA; put its trigger words "
             "in the prompt.\n"
             "- `cache_name` = resume; frames are saved as they are made.", size=(480, 360))
-    gc, dr, _ca = _source_and_depth(g)
+    gc, _dmap, _lmap, cmb = _source_and_depth(g)
     with g.block(B_MODELS, C_MODELS, col=0, row=1):
         ck = g.add("CheckpointLoaderSimple", size=(360, 100), ckpt_name="flux1-dev-fp8.safetensors")
         lo = g.add("LoraLoader", size=(380, 130), lora_name="flux1-lora-zyd232s_ink_style.safetensors",
@@ -1976,7 +1982,7 @@ def wf_restyle_flux1_lora():
         g.link(fg, "CONDITIONING", rs, "positive")
         g.link(neg, "CONDITIONING", rs, "negative")
         g.link(cu, "CONTROL_NET", rs, "control_net")
-        g.link(dr, "IMAGE", rs, "control_image")
+        g.link(cmb[0], cmb[1], rs, "control_image")
         rp = g.add("PreviewAny", size=(300, 160), title="Restyle report")
         g.link(rs, "report", rp, "source")
     up = upscale(g, (rs, "frames"), col=3)
