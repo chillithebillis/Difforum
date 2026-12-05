@@ -42,6 +42,11 @@ def truncate_grid(grid: list[float], denoise: float, mode: str = "nearest") -> l
     """
     d = max(0.0, min(1.0, float(denoise)))
     pts = grid[:-1]                      # last value is the terminal 0.0
+    if mode == "range":
+        # the P-H3 grid is top-heavy (6 of 8 sigmas above 0.81): below ~0.6 the frame
+        # barely changes, so map denoise 0..1 onto start sigma 0.6..0.98 first
+        d = 0.6 + 0.38 * d
+        mode = "nearest"
     if mode == "floor":
         cand = [i for i, s in enumerate(pts) if s <= d + 1e-9]
         i = cand[0] if cand else len(pts) - 1
@@ -153,7 +158,7 @@ class PH3Engine(Engine):
         def diffuse(img, f, denoise, pos, neg, seed, steps, cfg, sampler_name, scheduler):
             check_interrupt()
             cond = own_pos if own_pos is not None else pos
-            sig = truncate_grid(self.grid, denoise, "floor" if self.snap == "floor" else "nearest")
+            sig = truncate_grid(self.grid, denoise, self.snap if self.snap in ("floor", "range") else "nearest")
             if len(sig) < 2:
                 return img[..., :3]
             video = vae.encode(img[..., :3])
@@ -236,8 +241,11 @@ class DifforumEnginePH3:
     p-h3-image Conditioning (prompt, width / height = Restyle working size,
     multiple of 32) -> `positive` here or into Restyle.
 
-    Restyle denoise is snapped to the distilled grid: ~0.93 (4 steps),
-    0.88 (3), 0.81 (2), 0.53 (1). Restyle steps / cfg / scheduler are ignored.
+    snap "range" (default): Restyle denoise 0..1 maps onto start sigma 0.6..0.98,
+    then the nearest grid point - the useful band of a top-heavy distilled grid
+    (denoise 0.45 -> 0.81, 2 steps; 0.75 -> 0.88, 3 steps; 0.9 -> 0.95, 5 steps).
+    "nearest" / "floor" read denoise as the sigma itself (0.53 = a polish pass).
+    Restyle steps / cfg / scheduler are ignored.
     euler keeps the frame deterministic for a given input (calmer video);
     er_sde re-injects noise every step (more boil)."""
 
@@ -250,8 +258,9 @@ class DifforumEnginePH3:
                 "sampler_name": (["euler", "er_sde", "res_multistep", "dpmpp_2m"], {"default": "euler"}),
                 "sigmas": ("STRING", {"default": PH3_GRID, "multiline": False,
                            "tooltip": "The distilled schedule; img2img starts at a point of it."}),
-                "snap": (["nearest", "floor"], {"default": "nearest",
-                         "tooltip": "nearest grid point to the denoise, or the next one below it."}),
+                "snap": (["range", "nearest", "floor"], {"default": "range",
+                         "tooltip": "range: denoise 0..1 -> start sigma 0.6..0.98 (useful band). "
+                                    "nearest / floor: denoise is the start sigma itself."}),
             },
             "optional": {
                 "positive": ("CONDITIONING", {"tooltip": "From p-h3-image Conditioning. Without it Restyle's "

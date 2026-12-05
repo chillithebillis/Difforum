@@ -152,3 +152,10 @@ def test_restyle_v12_inputs_run():
     opt = DifforumRestyle.INPUT_TYPES()["optional"]
     for k in ("flow_method", "occlusion", "noise_mode", "boil"):
         assert k in opt
+
+def test_truncate_grid_range_mode():
+    from difforum.nodes.engines import PH3_GRID, parse_sigmas, truncate_grid
+    g = parse_sigmas(PH3_GRID)
+    assert len(truncate_grid(g, 0.45, "range")) - 1 == 2     # 0.6+0.171 -> 0.81
+    assert len(truncate_grid(g, 0.9, "range")) - 1 == 5      # 0.942 -> 0.95
+    assert len(truncate_grid(g, 1.0, "range")) - 1 >= 6
