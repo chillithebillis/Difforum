@@ -123,6 +123,8 @@ No camera expressions to write. They are still there if you want them.
 | 19 | `story_painted` | **Painted story**: one subject that grows, 12 fps gouache look, pans and zooms only | a turbo image model |
 | 20 | `director_pictures_h3_sound` | **Pictures on the Director → H3 with sound**: a picture per scene, camera and sound per frame range, optional AnimateDiff pass | H3 ref2va (+ AnimateDiff-Evolved for the pass) |
 | 21 | `animatediff_travel_pictures` | **AnimateDiff travel through your pictures**: SparseCtrl keyframes + a prompt per frame, AnimateDiff invents the in-betweens | AnimateDiff-Evolved, Advanced-ControlNet, SD 1.5, SparseCtrl RGB |
+| 22 | `restyle_zimage_fun_control` | **Z-Image Turbo restyle with structure**: Fun ControlNet Union (depth + line) applied per frame through the Fun Control engine, resume cache on | Z-Image Turbo + Fun ControlNet Union 2.1 8-step |
+| 23 | `restyle_p_h3_image` | **P-H3-Image restyle**: the distilled 8-step schedule started part-way on every frame through the P-H3 engine | MiniMax H3 fl2va + P-H3-Image LoRA, text encoder, VAE |
 
 Every template is laid out in the same blocks: **Control** (switches and notes),
 **Direction**, **Previz** on the top row; **Models → Render → Restyle → Upscale 2K
@@ -159,10 +161,10 @@ Both use ComfyUI's core MiniMax H3 nodes.
 | **Setup** | Setup: duration in seconds, aspect, and snapping to each model's grid (H3 17k+5 @ 24 fps, LTX 8k+1, Wan 4k+1); Workflow Switches |
 | **Direction** | Director (timeline), Camera (keys), Camera (expressions), Storyboard, Keyframe Images, Animatic (previz) |
 | **Curves & prompts** | Schedule, Schedule Plot, Audio Analyzer, Audio Curve, Prompt Travel |
-| **Render** | Feedback Sampler, Live Sampler, Restyle, Render Options |
+| **Render** | Feedback Sampler, Live Sampler, Restyle, Render Options, Engine · Fun Control, Engine · P-H3-Image |
 | **Video model bridges** | Guide Frames, Keyframes, Fill Reveal (AI), Camera → Prompt, H3 Guides, H3 Shot, LTX Guides |
 | **Export** | Camera Export (AE / Blender / JSON), Camera Import |
-| **Post** | Upscale (2K / 4K), Look Mix, Loop, Symmetry, Echo Trails, Flow Stabilize, Detail Guard |
+| **Post** | Upscale (2K / 4K), Look Mix, Loop, Symmetry, Echo Trails, Flow Stabilize, Detail Guard, Manifest |
 
 The full reference is in **[docs/NODES.md](docs/NODES.md)**. Every node also shows its description inside ComfyUI.
 
@@ -190,6 +192,7 @@ Deforum hard to use:
 | [Node reference](docs/NODES.md) | Every input and output |
 | [Performance](docs/PERFORMANCE.md) | Speed vs. quality, Apple Silicon |
 | [Models](docs/MODELS.md) | What works well, and the settings |
+| [Engines](docs/ENGINES.md) | Restyle with Z-Image Fun ControlNet or P-H3-Image; resume, chunks, ranges |
 | [Prompt pack](docs/PROMPTS.md) | Ready-made scene sets |
 | [Expressions](docs/EXPRESSIONS.md) | The math syntax, for power users |
 | [Migrating from 0.x](docs/MIGRATION.md) | Old workflows still open; the new equivalents |

@@ -78,8 +78,9 @@ class DifforumSetup:
                 "seed": ("INT", {"default": 0, "min": 0, "max": 0xFFFFFFFFFFFFFFFF}),
             },
             "optional": {
-                "custom_aspect_w": ("FLOAT", {"default": 16.0, "min": 0.1, "max": 100.0, "step": 0.1}),
-                "custom_aspect_h": ("FLOAT", {"default": 9.0, "min": 0.1, "max": 100.0, "step": 0.1}),
+                "custom_aspect_w": ("FLOAT", {"default": 16.0, "min": 0.1, "max": 10000.0, "step": 0.1,
+                                    "tooltip": "Ratio or pixels: 16:9 or 1024:568 both work."}),
+                "custom_aspect_h": ("FLOAT", {"default": 9.0, "min": 0.1, "max": 10000.0, "step": 0.1}),
                 "max_megapixels": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 64.0, "step": 0.05,
                                    "tooltip": "0 = no cap. Otherwise shrink to fit (e.g. 0.35 for a 16 GB Mac)."}),
             },

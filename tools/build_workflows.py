@@ -133,6 +133,13 @@ EXTERNAL = {
     "MinimaxH3LatentUpscaler3D": ([("latent", "*")], ["model_name", "mode", "align",
                                                      "enable_temporal_chunking", "force_unload", "device",
                                                      "precision"], [("latent", "*")]),
+    # v1.1 engines: Z-Image Turbo Fun ControlNet (model patch) and P-H3-Image
+    "ModelPatchLoader": ([], ["name"], [("MODEL_PATCH", "MODEL_PATCH")]),
+    "ModelSamplingAuraFlow": ([("model", "MODEL")], ["shift"], [("MODEL", "MODEL")]),
+    "ConditioningZeroOut": ([("conditioning", "CONDITIONING")], [], [("CONDITIONING", "CONDITIONING")]),
+    "PH3ImageConditioning": ([("clip", "CLIP"), ("vae", "VAE"), ("images.image_1", "IMAGE")],
+                             ["prompt", "width", "height"], [("positive", "CONDITIONING"), ("LATENT", "LATENT")]),
+    "MiniMaxH3SigmaShift": ([("model", "MODEL")], ["shift_video", "shift_audio"], [("MODEL", "MODEL")]),
     "LoadVideo": ([], ["file", "upload"], [("VIDEO", "VIDEO")]),
     "GetVideoComponents": ([("video", "VIDEO")], [], [("images", "IMAGE"), ("audio", "AUDIO"), ("fps", "FLOAT"),
                                                      ("bit_depth", "COMBO"), ("color_space", "COMBO")]),
@@ -1807,6 +1814,130 @@ def wf_long_shot():
     return g
 
 
+def _source_and_depth(g):
+    with g.block("1 · Source", C_DIRECT, col=1):
+        lv = g.add("LoadVideo", size=(360, 420), file="input.mp4", upload="image")
+        gc = g.add("GetVideoComponents", size=(260, 120))
+        g.link(lv, "VIDEO", gc, "video")
+    with g.block(B_STRUCT, C_FILL, col=2):
+        dm = g.add("LoadDA3Model", size=(340, 90), model_name="depth_anything_3_mono_large.safetensors",
+                   weight_dtype="default")
+        di = g.add("DA3Inference", size=(320, 130), resolution=504, resize_method="upper_bound_resize", mode="mono")
+        g.link(dm, "DA3_MODEL", di, "da3_model")
+        g.link(gc, "images", di, "image")
+        dr = g.add("DA3Render", size=(300, 110), output="depth")
+        g.link(di, "da3_geometry", dr, "da3_geometry")
+        ca = g.add("Canny", size=(300, 100), title="Line map (Canny, for HED slot)", low_threshold=0.15,
+                   high_threshold=0.4)
+        g.link(gc, "images", ca, "image")
+    return gc, dr, ca
+
+
+def _manifest(g, src, prefix):
+    with g.block(B_OUTPUT, C_OUT, col=4):
+        mf = g.add("Difforum_Manifest", size=(360, 120), filename_prefix=prefix)
+        g.link(src[0], src[1], mf, "trigger")
+
+
+def wf_restyle_zimage():
+    g = Graph("22 · Restyle with Z-Image Turbo + Fun ControlNet (engine)")
+    control(g, "## Z-Image Turbo restyle, structure held per frame\n\nThe **Engine · Fun Control** repaints "
+            "every frame with Z-Image Turbo and applies the Fun ControlNet Union (model patch) with that "
+            "frame's depth and line map, so `denoise` 0.7-0.9 re-imagines the look and keeps the shapes.\n\n"
+            "- Model patch: Z-Image-Turbo-Fun-Controlnet-Union-2.1-2601-8steps (Lite = faster, weaker).\n"
+            "- Strength: depth 0.5 + line 0.35 (split, don't add). end_percent 0.8.\n"
+            "- Restyle: 8 steps, cfg 1, res_multistep / simple.\n"
+            "- `cache_name` = resume: frames are saved as they are made; a re-run skips them.\n"
+            "- `ranges`: per-range cadence / seed / denoise (hybrid precise + boil).", size=(480, 360))
+    gc, dr, ca = _source_and_depth(g)
+    with g.block(B_MODELS, C_MODELS, col=0, row=1):
+        un = g.add("UNETLoader", size=(360, 90), unet_name="z_image_turbo_int8_convrot.safetensors",
+                   weight_dtype="default")
+        ms = g.add("ModelSamplingAuraFlow", size=(300, 80), shift=3.0)
+        g.link(un, "MODEL", ms, "model")
+        cl = g.add("CLIPLoader", size=(360, 110), clip_name="qwen_3_4b_fp8_mixed.safetensors", type="lumina2",
+                   device="default")
+        va = g.add("VAELoader", size=(300, 80), vae_name="ae.safetensors")
+        pos = g.add("CLIPTextEncode", size=(380, 160), title="Look / style (positive)",
+                    text="a tiny boxer, hand-painted gouache illustration, bold flat colour, paper texture, "
+                         "visible brush strokes, natural light")
+        g.link(cl, "CLIP", pos, "clip")
+        neg = g.add("ConditioningZeroOut", size=(260, 60))
+        g.link(pos, "CONDITIONING", neg, "conditioning")
+        mp = g.add("ModelPatchLoader", size=(420, 80),
+                   name="Z-Image-Turbo-Fun-Controlnet-Union-2.1-2601-8steps.safetensors")
+    with g.block(B_RESTYLE, C_STYLE, col=3):
+        en = g.add("Difforum_EngineFunControl", size=(360, 260), strength_1=0.5, strength_2=0.35,
+                   start_percent=0.0, end_percent=0.8, source_as_inpaint=False)
+        g.link(mp, "MODEL_PATCH", en, "model_patch")
+        g.link(dr, "IMAGE", en, "control_1")
+        g.link(ca, "IMAGE", en, "control_2")
+        rs = g.add("Difforum_Restyle", size=(360, 640), style="animatediff boil", denoise=0.8, steps=8, cfg=1.0,
+                   sampler_name="res_multistep", scheduler="simple", cadence=1, long_edge=1024,
+                   cache_name="zimage_restyle")
+        g.link(gc, "images", rs, "video")
+        g.link(ms, "MODEL", rs, "model")
+        g.link(va, "VAE", rs, "vae")
+        g.link(pos, "CONDITIONING", rs, "positive")
+        g.link(neg, "CONDITIONING", rs, "negative")
+        g.link(en, "engine", rs, "engine")
+        rp = g.add("PreviewAny", size=(300, 160), title="Restyle report")
+        g.link(rs, "report", rp, "source")
+    up = upscale(g, (rs, "frames"), col=3)
+    output(g, up, col=4, prefix="video/difforum_zimage", audio=(gc, "audio"), fps_src=(gc, "fps"))
+    _manifest(g, (rs, "frames"), "video/difforum_zimage")
+    return g
+
+
+def wf_restyle_ph3():
+    g = Graph("23 · Restyle with P-H3-Image (engine)")
+    control(g, "## P-H3-Image restyle\n\nP-H3-Image (Pruna, MiniMax H3 based) is 8-step distilled with no "
+            "CFG. The **Engine · P-H3** repaints each frame by starting the distilled schedule part-way, on the "
+            "encoded frame: Restyle `denoise` snaps to ~0.93 (4 steps), 0.88 (3), 0.81 (2) or 0.53 (1).\n\n"
+            "- The look comes from the prompt; structure from the source frame + feedback (no ControlNet).\n"
+            "- Width / height on p-h3-image Conditioning = the Restyle working size (multiple of 32).\n"
+            "- euler = calmer; er_sde = more boil.\n"
+            "- License: MiniMax H3 Community License (see the model card for regions).", size=(480, 360))
+    with g.block("1 · Source", C_DIRECT, col=1):
+        lv = g.add("LoadVideo", size=(360, 420), file="input.mp4", upload="image")
+        gc = g.add("GetVideoComponents", size=(260, 120))
+        g.link(lv, "VIDEO", gc, "video")
+    with g.block(B_MODELS, C_MODELS, col=0, row=1):
+        un = g.add("UNETLoader", size=(420, 90), unet_name="minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+                   weight_dtype="default")
+        lo = g.add("LoraLoaderModelOnly", size=(360, 90), lora_name="p-h3-image_lora_bf16.safetensors",
+                   strength_model=1.0)
+        g.link(un, "MODEL", lo, "model")
+        sh = g.add("MiniMaxH3SigmaShift", size=(300, 90), shift_video=1.0, shift_audio=1.0)
+        g.link(lo, "MODEL", sh, "model")
+        cl = g.add("CLIPLoader", size=(420, 110), clip_name="p-h3-image_text_encoder_int8_convrot.safetensors",
+                   type="minimax", device="default")
+        va = g.add("VAELoader", size=(360, 80), vae_name="p-h3-image_vae_int8_convrot.safetensors")
+        pc = g.add("PH3ImageConditioning", size=(420, 220), title="Look / style (P-H3 prompt)",
+                   prompt="Aspect ratio: 9:16\nA tiny boxer as a hand-painted gouache illustration, bold flat "
+                          "colour, paper texture, visible brush strokes. No text.", width=576, height=1024)
+        g.link(cl, "CLIP", pc, "clip")
+        g.link(va, "VAE", pc, "vae")
+    with g.block(B_RESTYLE, C_STYLE, col=3):
+        en = g.add("Difforum_EnginePH3", size=(360, 160), sampler_name="euler", snap="nearest")
+        g.link(pc, "positive", en, "positive")
+        rs = g.add("Difforum_Restyle", size=(360, 640), style="animatediff boil", denoise=0.88, steps=8, cfg=1.0,
+                   sampler_name="euler", scheduler="simple", cadence=1, long_edge=1024,
+                   cache_name="ph3_restyle")
+        g.link(gc, "images", rs, "video")
+        g.link(sh, "MODEL", rs, "model")
+        g.link(va, "VAE", rs, "vae")
+        g.link(pc, "positive", rs, "positive")
+        g.link(pc, "positive", rs, "negative")
+        g.link(en, "engine", rs, "engine")
+        rp = g.add("PreviewAny", size=(300, 160), title="Restyle report")
+        g.link(rs, "report", rp, "source")
+    up = upscale(g, (rs, "frames"), col=3)
+    output(g, up, col=4, prefix="video/difforum_ph3", audio=(gc, "audio"), fps_src=(gc, "fps"))
+    _manifest(g, (rs, "frames"), "video/difforum_ph3")
+    return g
+
+
 WORKFLOWS = {
     "01_storyboard_no_model.json": wf_storyboard,
     "02_feedback_sdxl.json": wf_feedback_2d,
@@ -1829,6 +1960,8 @@ WORKFLOWS = {
     "19_story_painted.json": wf_story_painted,
     "20_director_pictures_h3_sound.json": wf_director_pictures_h3,
     "21_animatediff_travel_pictures.json": wf_animatediff_travel,
+    "22_restyle_zimage_fun_control.json": wf_restyle_zimage,
+    "23_restyle_p_h3_image.json": wf_restyle_ph3,
 }
 
 

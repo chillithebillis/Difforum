@@ -2099,7 +2099,7 @@
    ],
    "size": [
     360,
-    561
+    720
    ],
    "flags": {},
    "order": 42,
@@ -2149,6 +2149,21 @@
      "name": "control_image",
      "type": "IMAGE",
      "link": null
+    },
+    {
+     "name": "engine",
+     "type": "DIFFORUM_ENGINE",
+     "link": null
+    },
+    {
+     "name": "init_video",
+     "type": "IMAGE",
+     "link": null
+    },
+    {
+     "name": "prev_frame",
+     "type": "IMAGE",
+     "link": null
     }
    ],
    "outputs": [
@@ -2188,7 +2203,11 @@
     0.5,
     true,
     0.5,
-    0.6
+    0.6,
+    "",
+    0,
+    0,
+    ""
    ]
   },
   {
@@ -2231,7 +2250,7 @@
    "type": "Difforum_LookMix",
    "pos": [
     5198,
-    1949
+    2108
    ],
    "size": [
     300,
@@ -3156,7 +3175,7 @@
     5174,
     1142,
     1168,
-    671
+    830
    ],
    "color": "#a1309b",
    "font_size": 22,
@@ -3167,7 +3186,7 @@
    "title": "Look Mix",
    "bounding": [
     5174,
-    1883,
+    2042,
     348,
     410
    ],

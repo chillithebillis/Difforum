@@ -1249,7 +1249,7 @@
    ],
    "size": [
     360,
-    561
+    720
    ],
    "flags": {},
    "order": 25,
@@ -1299,6 +1299,21 @@
      "name": "control_image",
      "type": "IMAGE",
      "link": null
+    },
+    {
+     "name": "engine",
+     "type": "DIFFORUM_ENGINE",
+     "link": null
+    },
+    {
+     "name": "init_video",
+     "type": "IMAGE",
+     "link": null
+    },
+    {
+     "name": "prev_frame",
+     "type": "IMAGE",
+     "link": null
     }
    ],
    "outputs": [
@@ -1336,7 +1351,11 @@
     0.5,
     true,
     0.5,
-    0.6
+    0.6,
+    "",
+    0,
+    0,
+    ""
    ],
    "title": "Restyle (keyframe polish)"
   },
@@ -3063,7 +3082,7 @@
     7108,
     0,
     808,
-    671
+    830
    ],
    "color": "#b06634",
    "font_size": 22,

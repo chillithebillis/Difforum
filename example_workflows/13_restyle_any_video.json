@@ -502,7 +502,7 @@
    ],
    "size": [
     360,
-    600
+    720
    ],
    "flags": {},
    "order": 13,
@@ -552,6 +552,21 @@
      "name": "control_image",
      "type": "IMAGE",
      "link": 10
+    },
+    {
+     "name": "engine",
+     "type": "DIFFORUM_ENGINE",
+     "link": null
+    },
+    {
+     "name": "init_video",
+     "type": "IMAGE",
+     "link": null
+    },
+    {
+     "name": "prev_frame",
+     "type": "IMAGE",
+     "link": null
     }
    ],
    "outputs": [
@@ -591,7 +606,11 @@
     0.5,
     true,
     0.5,
-    0.6
+    0.6,
+    "",
+    0,
+    0,
+    ""
    ]
   },
   {
@@ -1028,7 +1047,7 @@
     2376,
     858,
     748,
-    710
+    830
    ],
    "color": "#a1309b",
    "font_size": 22,

@@ -550,11 +550,64 @@ calibration, noise seeding and chunked rendering.
 | `far` | FLOAT | 100.0 | Depth calibration: distance of the farthest depth value. |
 | `invert_depth` | BOOLEAN | False | Enable if near things are dark in your depth map. |
 | `step_scaling` | choice (by energy (fast), fixed) | by energy (fast) | by energy: a frame at denoise 0.5 runs half the steps, like Deforum (about 2x faster at the same look). fixed: every frame runs all steps. |
-| `seed_mode` | choice (fixed, increment) | fixed | fixed = same noise every frame (calmer texture). |
+| `seed_mode` | choice (fixed, increment, per frame) | fixed | fixed = same noise every frame (calmer texture). |
 | `start_frame` | INT | 0 | Feedback Sampler: render a chunk; init_image is the frame at start_frame. |
 | `end_frame` | INT | 0 | 0 = to the end. |
 
 **Outputs:** `options` (DIFFORUM_OPTIONS)
+
+### Difforum · Engine · Fun Control (Z-Image / Qwen)
+
+`Difforum_EngineFunControl`
+
+Restyle engine for Z-Image Turbo / Qwen Image 2.1 Fun ControlNet Union.
+
+Load the control with Load Model Patch (e.g.
+Z-Image-Turbo-Fun-Controlnet-Union-2.1-2601-8steps). The patch is applied
+to the clean base model on every frame with that frame's control map.
+Maps: depth, HED / scribble (for line art), pose, canny, MLSD, gray.
+Normal maps are not a trained condition. Two maps: split the strength
+(e.g. depth 0.5 + HED 0.35). Use Restyle steps 8, cfg 1, euler / simple.
+
+| input | type | default | notes |
+|---|---|---|---|
+| `model_patch` | MODEL_PATCH |  |  |
+| `control_1` | IMAGE |  | Control map frames (depth / HED / pose ...). |
+| `strength_1` | FLOAT | 0.8 |  |
+| `start_percent` | FLOAT | 0.0 |  |
+| `end_percent` | FLOAT | 0.8 |  |
+| `source_as_inpaint` | BOOLEAN | False | Feed the frame being painted as the Fun inpaint guide (holds layout at high denoise; experimental). |
+| `control_2` *(optional)* | IMAGE |  |  |
+| `strength_2` *(optional)* | FLOAT | 0.35 |  |
+| `control_3` *(optional)* | IMAGE |  |  |
+| `strength_3` *(optional)* | FLOAT | 0.3 |  |
+
+**Outputs:** `engine` (DIFFORUM_ENGINE)
+
+### Difforum · Engine · P-H3-Image
+
+`Difforum_EnginePH3`
+
+Restyle engine for P-H3-Image (Pruna, MiniMax H3 based, 8-step, no CFG).
+
+Model: UNETLoader (minimax_h3_fl2va / p-h3-image) + the P-H3 LoRA ->
+ModelSamplingMiniMaxH3 at 1.0 / 1.0. VAE: the P-H3 VAE. Conditioning:
+p-h3-image Conditioning (prompt, width / height = Restyle working size,
+multiple of 32) -> `positive` here or into Restyle.
+
+Restyle denoise is snapped to the distilled grid: ~0.93 (4 steps),
+0.88 (3), 0.81 (2), 0.53 (1). Restyle steps / cfg / scheduler are ignored.
+euler keeps the frame deterministic for a given input (calmer video);
+er_sde re-injects noise every step (more boil).
+
+| input | type | default | notes |
+|---|---|---|---|
+| `sampler_name` | choice (euler, er_sde, res_multistep, dpmpp_2m) | euler | Sampler. euler / dpmpp_2m for regular models, euler_ancestral or lcm for turbo. |
+| `sigmas` | STRING | 1.0, 0.984753, 0.967905, 0.951688, 0.... | The distilled schedule; img2img starts at a point of it. |
+| `snap` | choice (nearest, floor) | nearest | nearest grid point to the denoise, or the next one below it. |
+| `positive` *(optional)* | CONDITIONING |  | From p-h3-image Conditioning. Without it Restyle's positive is used (it must come from the same node). |
+
+**Outputs:** `engine` (DIFFORUM_ENGINE)
 
 ### Difforum · Restyle (Deforum / AnimateDiff look)
 
@@ -592,13 +645,20 @@ color_hold as set. Connect a Director to use its scene prompts and energy.
 | `direction` *(optional)* | DIFFORUM_DIRECTION |  | Director: scene prompts (with CLIP) and the energy curve. |
 | `prompts` *(optional)* | DIFFORUM_PROMPT |  | Prompt travel; otherwise the Director's scene prompts, otherwise positive. |
 | `feedback` *(optional)* | FLOAT | 0.35 | custom: share of the previous stylized frame in the next one. |
-| `seed_mode` *(optional)* | choice (fixed, per frame) | fixed | custom: per frame = texture re-rolls every frame (boil / flicker). |
+| `seed_mode` *(optional)* | choice (fixed, per frame, increment) | fixed | custom: per frame = texture re-rolls every frame (boil / flicker). |
 | `color_hold` *(optional)* | FLOAT | 0.5 | custom: how much each frame keeps the source colours. |
 | `follow_energy` *(optional)* | BOOLEAN | True | With a Director: denoise follows its energy curve (0.5 = as set). |
 | `flow_scale` *(optional)* | FLOAT | 0.5 | Resolution of the motion estimate that carries the previous frame. 0.5 = fast. |
 | `control_net` *(optional)* | CONTROL_NET |  | A ControlNet that holds the clip's structure while the look is re-painted, so denoise can go up to 0.6-0.8 (the real Deforum / AnimateDiff range) without losing the shapes. Depth or canny with control_image; tile with the clip itself. |
 | `control_image` *(optional)* | IMAGE |  | Per-frame control maps of the clip (Depth Anything 3, Canny...). Empty = the clip frames themselves (tile / union ControlNets). |
 | `control_strength` *(optional)* | FLOAT | 0.6 | How hard the structure is held. 0.4 loose, 0.6 balanced, 0.9 locked. |
+| `engine` *(optional)* | DIFFORUM_ENGINE |  | How a frame is repainted: Engine · Fun Control (Z-Image / Qwen) or Engine · P-H3. Empty = KSampler path. |
+| `init_video` *(optional)* | IMAGE |  | Frames to paint FROM (e.g. a Blender beauty pass). `video` still drives flow and colour. |
+| `ranges` *(optional)* | STRING |  | Per frame-range overrides, one per line: '0-35: cadence 1 feedback 0.1 seed fixed denoise 0.6'. Keys: cadence, feedback, seed (fixed / per frame), denoise, hold. |
+| `start_frame` *(optional)* | INT | 0 | Render a chunk: first frame (with `prev_frame` for continuity). |
+| `end_frame` *(optional)* | INT | 0 | Last frame + 1 of the chunk. 0 = to the end. |
+| `prev_frame` *(optional)* | IMAGE |  | Last painted frame of the previous chunk (feedback continues across chunks). |
+| `cache_name` *(optional)* | STRING |  | Resume: every painted frame is saved to output/difforum_cache/<name>/; a re-run skips frames already there. Empty = off. |
 
 **Outputs:** `frames` (IMAGE), `report` (STRING)
 
@@ -1014,3 +1074,16 @@ node (or its group) to deliver at render size.
 | `model_use` *(optional)* | choice (auto (when enlarging 2x or more), always, never) | auto (when enlarging 2x or more) | auto: the model runs only when the clip grows 2x or more (640 -> 2K); a clip that is already large (1280 -> 2K) is resized and sharpened, many times faster. always / never force it. |
 
 **Outputs:** `frames` (IMAGE), `info` (STRING)
+
+### Difforum · Manifest (models.json)
+
+`Difforum_Manifest`
+
+Save <piece>.models.json (models, LoRAs, ControlNets, render settings, prompts).
+
+| input | type | default | notes |
+|---|---|---|---|
+| `filename_prefix` | STRING | SUTTAM/DIFFORUM/WORKS/PIECE/PIECE | Same prefix as the Save Video node; .models.json is added. |
+| `trigger` *(optional)* | * |  | Any output, so this runs after the render. |
+
+**Outputs:** `manifest` (STRING)
