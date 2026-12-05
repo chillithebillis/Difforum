@@ -137,6 +137,7 @@ EXTERNAL = {
     "ModelPatchLoader": ([], ["name"], [("MODEL_PATCH", "MODEL_PATCH")]),
     "ModelSamplingAuraFlow": ([("model", "MODEL")], ["shift"], [("MODEL", "MODEL")]),
     "ConditioningZeroOut": ([("conditioning", "CONDITIONING")], [], [("CONDITIONING", "CONDITIONING")]),
+    "FluxGuidance": ([("conditioning", "CONDITIONING")], ["guidance"], [("CONDITIONING", "CONDITIONING")]),
     "PH3ImageConditioning": ([("clip", "CLIP"), ("vae", "VAE"), ("images.image_1", "IMAGE")],
                              ["prompt", "width", "height"], [("positive", "CONDITIONING"), ("LATENT", "LATENT")]),
     "MiniMaxH3SigmaShift": ([("model", "MODEL")], ["shift_video", "shift_audio"], [("MODEL", "MODEL")]),
@@ -1938,6 +1939,91 @@ def wf_restyle_ph3():
     return g
 
 
+def wf_restyle_flux1_lora():
+    g = Graph("24 · Restyle with Flux.1 dev + style LoRA + ControlNet Union")
+    control(g, "## Flux.1 dev restyle with a style LoRA\n\nFlux.1 dev re-paints every frame; the **style "
+            "LoRA** carries the look and the **ControlNet Union (depth)** holds the shapes, so `denoise` "
+            "0.65-0.8 changes the medium without losing the body.\n\n"
+            "- Guidance lives in **FluxGuidance** (3.0-3.5); Restyle `cfg` stays 1.0.\n"
+            "- 16 steps x denoise = ~12 steps per frame. Swap the LoRA on Load LoRA; put its trigger words "
+            "in the prompt.\n"
+            "- `cache_name` = resume; frames are saved as they are made.", size=(480, 360))
+    gc, dr, _ca = _source_and_depth(g)
+    with g.block(B_MODELS, C_MODELS, col=0, row=1):
+        ck = g.add("CheckpointLoaderSimple", size=(360, 100), ckpt_name="flux1-dev-fp8.safetensors")
+        lo = g.add("LoraLoader", size=(380, 130), lora_name="flux1-lora-zyd232s_ink_style.safetensors",
+                   strength_model=0.9, strength_clip=0.9)
+        g.link(ck, "MODEL", lo, "model")
+        g.link(ck, "CLIP", lo, "clip")
+        pos = g.add("CLIPTextEncode", size=(380, 160), title="Look / style (positive)",
+                    text="ink style, a boxer throwing punches, black ink brush strokes on rice paper, "
+                         "splashes, loose gestural lines")
+        g.link(lo, "CLIP", pos, "clip")
+        fg = g.add("FluxGuidance", size=(300, 80), guidance=3.5)
+        g.link(pos, "CONDITIONING", fg, "conditioning")
+        neg = g.add("ConditioningZeroOut", size=(260, 60))
+        g.link(pos, "CONDITIONING", neg, "conditioning")
+        cn = g.add("ControlNetLoader", size=(360, 80), control_net_name="Flux1Dev_CNup-FP8.safetensors")
+        cu = g.add("SetUnionControlNetType", size=(300, 80), type="depth")
+        g.link(cn, "CONTROL_NET", cu, "control_net")
+    with g.block(B_RESTYLE, C_STYLE, col=3):
+        rs = g.add("Difforum_Restyle", size=(360, 640), style="animatediff boil", denoise=0.75, steps=16, cfg=1.0,
+                   sampler_name="euler", scheduler="simple", cadence=1, long_edge=1024, control_strength=0.5,
+                   cache_name="flux1_restyle")
+        g.link(gc, "images", rs, "video")
+        g.link(lo, "MODEL", rs, "model")
+        g.link(ck, "VAE", rs, "vae")
+        g.link(fg, "CONDITIONING", rs, "positive")
+        g.link(neg, "CONDITIONING", rs, "negative")
+        g.link(cu, "CONTROL_NET", rs, "control_net")
+        g.link(dr, "IMAGE", rs, "control_image")
+        rp = g.add("PreviewAny", size=(300, 160), title="Restyle report")
+        g.link(rs, "report", rp, "source")
+    up = upscale(g, (rs, "frames"), col=3)
+    output(g, up, col=4, prefix="video/difforum_flux1", audio=(gc, "audio"), fps_src=(gc, "fps"))
+    _manifest(g, (rs, "frames"), "video/difforum_flux1")
+    return g
+
+
+def wf_restyle_flux2_klein():
+    g = Graph("25 · Restyle with Flux.2 Klein 4B (fast, distilled)")
+    control(g, "## Flux.2 Klein 4B restyle\n\nKlein 4B is a 4-step distilled Flux.2: the fastest Flux "
+            "for a per-frame loop. No ControlNet here, so the shapes come from the source frame and the "
+            "feedback: keep `denoise` 0.5-0.7.\n\n"
+            "- Text encoder: Qwen3 4B (CLIPLoader type flux2), VAE: flux2-vae.\n"
+            "- 4 steps, cfg 1, euler / simple.\n"
+            "- `cache_name` = resume; frames are saved as they are made.", size=(480, 360))
+    with g.block("1 · Source", C_DIRECT, col=1):
+        lv = g.add("LoadVideo", size=(360, 420), file="input.mp4", upload="image")
+        gc = g.add("GetVideoComponents", size=(260, 120))
+        g.link(lv, "VIDEO", gc, "video")
+    with g.block(B_MODELS, C_MODELS, col=0, row=1):
+        un = g.add("UNETLoader", size=(360, 90), unet_name="flux-2-klein-4b-fp8.safetensors", weight_dtype="default")
+        cl = g.add("CLIPLoader", size=(360, 110), clip_name="qwen_3_4b_fp8_mixed.safetensors", type="flux2",
+                   device="default")
+        va = g.add("VAELoader", size=(300, 80), vae_name="flux2-vae.safetensors")
+        pos = g.add("CLIPTextEncode", size=(380, 160), title="Look / style (positive)",
+                    text="a boxer throwing punches, hand-painted gouache illustration, bold flat colour, "
+                         "paper texture, visible brush strokes")
+        g.link(cl, "CLIP", pos, "clip")
+        neg = g.add("ConditioningZeroOut", size=(260, 60))
+        g.link(pos, "CONDITIONING", neg, "conditioning")
+    with g.block(B_RESTYLE, C_STYLE, col=3):
+        rs = g.add("Difforum_Restyle", size=(360, 640), style="animatediff boil", denoise=0.6, steps=4, cfg=1.0,
+                   sampler_name="euler", scheduler="simple", cadence=1, long_edge=1024, cache_name="klein_restyle")
+        g.link(gc, "images", rs, "video")
+        g.link(un, "MODEL", rs, "model")
+        g.link(va, "VAE", rs, "vae")
+        g.link(pos, "CONDITIONING", rs, "positive")
+        g.link(neg, "CONDITIONING", rs, "negative")
+        rp = g.add("PreviewAny", size=(300, 160), title="Restyle report")
+        g.link(rs, "report", rp, "source")
+    up = upscale(g, (rs, "frames"), col=3)
+    output(g, up, col=4, prefix="video/difforum_klein", audio=(gc, "audio"), fps_src=(gc, "fps"))
+    _manifest(g, (rs, "frames"), "video/difforum_klein")
+    return g
+
+
 WORKFLOWS = {
     "01_storyboard_no_model.json": wf_storyboard,
     "02_feedback_sdxl.json": wf_feedback_2d,
@@ -1962,6 +2048,8 @@ WORKFLOWS = {
     "21_animatediff_travel_pictures.json": wf_animatediff_travel,
     "22_restyle_zimage_fun_control.json": wf_restyle_zimage,
     "23_restyle_p_h3_image.json": wf_restyle_ph3,
+    "24_restyle_flux1_lora.json": wf_restyle_flux1_lora,
+    "25_restyle_flux2_klein.json": wf_restyle_flux2_klein,
 }
 
 
