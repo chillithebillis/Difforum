@@ -130,3 +130,83 @@ def datamosh(frames: torch.Tensor, intensity: float = 0.7, mode: str = "grid",
         prev_out = mixed
         prev_g = cur_g
     return torch.cat(out, dim=0)
+
+
+# ---------------------------------------------------------------------------
+# v1.2: flow with a validity mask (occlusion + out-of-frame) and RAFT option
+# ---------------------------------------------------------------------------
+
+FLOW_METHODS = ("farneback", "raft")
+_RAFT = {}
+
+
+def _raft_flow(a_g: np.ndarray, b_g: np.ndarray, scale: float) -> np.ndarray:
+    """Dense flow a -> b with torchvision RAFT-small (weights download once)."""
+    import torch.nn.functional as F
+    from torchvision.models.optical_flow import Raft_Small_Weights, raft_small
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    if "m" not in _RAFT:
+        _RAFT["m"] = raft_small(weights=Raft_Small_Weights.DEFAULT, progress=False).eval().to(dev)
+    h, w = a_g.shape
+    sh = max(64, int(round(h * scale / 8)) * 8)
+    sw = max(64, int(round(w * scale / 8)) * 8)
+
+    def prep(g):
+        t = torch.from_numpy(g).float().div(127.5).sub(1.0)[None, None].repeat(1, 3, 1, 1)
+        return F.interpolate(t, size=(sh, sw), mode="bilinear", align_corners=False).to(dev)
+
+    with torch.no_grad():
+        fl = _RAFT["m"](prep(a_g), prep(b_g), num_flow_updates=12)[-1]
+    fl = F.interpolate(fl, size=(h, w), mode="bilinear", align_corners=False)[0]
+    fl[0] *= w / sw
+    fl[1] *= h / sh
+    return fl.permute(1, 2, 0).cpu().numpy().astype(np.float32)
+
+
+def flow_between(a_g: np.ndarray, b_g: np.ndarray, scale: float = 0.5,
+                 method: str = "farneback") -> np.ndarray:
+    """Flow mapping pixels of `a` to their position in `b` ([H,W,2], pixels)."""
+    if method == "raft":
+        try:
+            return _raft_flow(a_g, b_g, scale)
+        except Exception:  # no torchvision / no weights: fall back quietly
+            pass
+    return _flow_cur_to_prev(a_g, b_g, scale)
+
+
+def flow_validity(flow_cp: np.ndarray, flow_pc: np.ndarray, tol: float = 1.0,
+                  rel: float = 0.05, feather: int = 3) -> np.ndarray:
+    """Which current pixels can trust the warped previous frame (0..1, [H,W]).
+
+    flow_cp maps current -> previous, flow_pc previous -> current. A pixel is
+    valid when the round trip comes back (forward-backward consistency, i.e.
+    not occluded or newly revealed) and its source lies inside the frame -
+    the border pixels that `padding_mode=border` would smear are invalid.
+    """
+    import cv2
+    h, w = flow_cp.shape[:2]
+    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+    px, py = xs + flow_cp[..., 0], ys + flow_cp[..., 1]
+    inside = (px >= 0) & (px <= w - 1) & (py >= 0) & (py <= h - 1)
+    back = cv2.remap(flow_pc, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    err = np.square(flow_cp + back).sum(-1)
+    mag = np.square(flow_cp).sum(-1) + np.square(back).sum(-1)
+    ok = (err <= rel * mag + tol * tol) & inside
+    m = ok.astype(np.float32)
+    if feather > 0:
+        m = cv2.erode(m, np.ones((3, 3), np.uint8))
+        m = cv2.GaussianBlur(m, (0, 0), feather)
+    return np.clip(m, 0.0, 1.0)
+
+
+def warp_with_validity(prev: torch.Tensor, cur_g: np.ndarray, prev_g: np.ndarray,
+                       scale: float = 0.5, method: str = "farneback",
+                       occlusion: bool = True):
+    """Warp `prev` [1,H,W,3] onto the current frame; return (aligned, mask [1,H,W,1])."""
+    f_cp = flow_between(cur_g, prev_g, scale, method)
+    aligned = _warp_by_flow(prev, f_cp)
+    if not occlusion:
+        return aligned, torch.ones_like(aligned[..., :1])
+    f_pc = flow_between(prev_g, cur_g, scale, method)
+    m = flow_validity(f_cp, f_pc)
+    return aligned, torch.from_numpy(m)[None, ..., None].to(aligned.device, aligned.dtype)

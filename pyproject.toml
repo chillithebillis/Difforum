@@ -1,7 +1,7 @@
 [project]
 name = "difforum"
 description = "Camera direction and timeline orchestration for ComfyUI: a visual Director timeline (scenes, camera moves, energy, audio reactions) that drives a Deforum-style feedback sampler on any image model, guides LTX-2 / MiniMax H3, and exports the camera to After Effects and Blender."
-version = "1.1.0"
+version = "1.2.0.dev0"
 license = { file = "LICENSE" }
 readme = "README.md"
 requires-python = ">=3.10"

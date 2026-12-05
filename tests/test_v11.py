@@ -111,3 +111,44 @@ def test_new_nodes_registered():
     import difforum
     for k in ("Difforum_EngineFunControl", "Difforum_EnginePH3", "Difforum_Manifest"):
         assert k in difforum.NODE_CLASS_MAPPINGS
+
+
+def test_flow_validity_marks_border_and_keeps_interior():
+    import numpy as np
+    from difforum.core.flow import flow_validity
+    h, w = 40, 60
+    f_cp = np.zeros((h, w, 2), np.float32)
+    f_cp[..., 0] = -5.0          # current pixel came from 5 px to the left
+    f_pc = -f_cp                 # consistent backward flow
+    m = flow_validity(f_cp, f_pc, feather=0)
+    assert m[:, :5].max() == 0.0          # sources outside the frame
+    assert m[5:-5, 10:-5].min() == 1.0    # interior trusted
+    bad = f_pc.copy()
+    bad[10:20, 20:30] = 9.0               # inconsistent round trip = occlusion
+    m2 = flow_validity(f_cp, bad, feather=0)
+    assert m2[12:18, 27:33].max() == 0.0
+
+
+def test_warped_noise_follows_motion_and_boils():
+    import numpy as np
+    from difforum.core.noise import WarpedNoise
+    shape = (1, 4, 16, 16)
+    flow = np.zeros((128, 128, 2), np.float32)
+    flow[..., 0] = -8.0                   # 1 latent px shift
+    still = WarpedNoise(1, boil=0.0)
+    a = still.next(shape)
+    b = still.next(shape, flow)
+    assert torch.allclose(b[..., 2:], a[..., 1:-1], atol=1e-4)   # texture moved with the picture
+    boil = WarpedNoise(1, boil=1.0)
+    c = boil.next(shape)
+    d = boil.next(shape, flow)
+    assert float((d[..., 2:] - c[..., 1:-1]).abs().mean()) > 0.5  # fresh noise
+    assert 0.8 < float(d.std()) < 1.2
+
+
+def test_restyle_v12_inputs_run():
+    from conftest import StubModel, StubVAE  # noqa: F401
+    from difforum.nodes.finish import DifforumRestyle
+    opt = DifforumRestyle.INPUT_TYPES()["optional"]
+    for k in ("flow_method", "occlusion", "noise_mode", "boil"):
+        assert k in opt

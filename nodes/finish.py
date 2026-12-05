@@ -134,6 +134,18 @@ class DifforumRestyle:
                               "tooltip": "Last frame + 1 of the chunk. 0 = to the end."}),
                 "prev_frame": ("IMAGE", {"tooltip": "Last painted frame of the previous chunk (feedback "
                                          "continues across chunks)."}),
+                "flow_method": (["farneback", "raft"], {"default": "farneback",
+                                "tooltip": "raft: sharper, steadier flow (torchvision RAFT-small, weights download "
+                                           "once). Falls back to farneback if unavailable."}),
+                "occlusion": ("BOOLEAN", {"default": True,
+                              "tooltip": "Only carry the previous frame where the flow round-trips and stays "
+                                         "inside the frame: no ghosts on occlusions, no smeared borders."}),
+                "noise_mode": (["seed", "warped"], {"default": "seed",
+                               "tooltip": "warped: the sampling noise travels with the picture (texture sticks to "
+                                          "surfaces). KSampler path only."}),
+                "boil": ("FLOAT", {"default": 0.3, "min": 0.0, "max": 1.0, "step": 0.05,
+                         "tooltip": "warped noise: share of fresh noise per frame. 0 = glued to motion, "
+                                    "1 = new noise every frame (classic boil)."}),
                 "cache_name": ("STRING", {"default": "",
                                "tooltip": "Resume: every painted frame is saved to output/difforum_cache/"
                                           "<name>/; a re-run skips frames already there. Empty = off."}),
@@ -149,7 +161,8 @@ class DifforumRestyle:
             scheduler, cadence, long_edge, seed, direction=None, prompts=None, feedback=0.35,
             seed_mode="fixed", color_hold=0.5, follow_energy=True, flow_scale=0.5, control_net=None,
             control_image=None, control_strength=0.6, engine=None, init_video=None, ranges="",
-            start_frame=0, end_frame=0, prev_frame=None, cache_name=""):
+            start_frame=0, end_frame=0, prev_frame=None, cache_name="",
+            flow_method="farneback", occlusion=True, noise_mode="seed", boil=0.3):
         from ..core.color import match_color
         from ..core.engine import resize_bhwc
         from ..core.state import FrameCache, resolve_dir
@@ -202,6 +215,7 @@ class DifforumRestyle:
                 ctrl = ctrl[idx]
 
         run_cfg = float(engine.fixed_cfg) if getattr(engine, "fixed_cfg", None) is not None else float(cfg)
+        wn_state = {}
         if engine is not None:
             eng = engine.build(dict(model=model, vae=vae, n=n, width=w, height=h))
 
@@ -212,10 +226,18 @@ class DifforumRestyle:
                 st = max(1, math.ceil(int(steps) * d)) if 0.0 < d < 1.0 else int(steps)
                 return eng(img, f, d, pos, negative, sd, st, run_cfg, sampler_name, scheduler)
         else:
+            noise_at = None
+            if noise_mode == "warped" and engine is None:
+                from ..core.noise import WarpedNoise
+                wn = WarpedNoise(int(seed), float(boil))
+
+                def noise_at(_f, shape):
+                    return wn.next(shape, wn_state.get("flow"), wn_state.get("mask"))
             fixed = make_diffuser(model, vae, positive, negative, steps, cfg, sampler_name, scheduler,
                                   denoise_at, lambda _f: float(cfg), prompts, int(seed), "fixed",
                                   control_net=control_net, control_image=ctrl,
-                                  control_strength=float(control_strength), step_scaling="by energy (fast)")
+                                  control_strength=float(control_strength), step_scaling="by energy (fast)",
+                                  noise_at=noise_at)
             boil = make_diffuser(model, vae, positive, negative, steps, cfg, sampler_name, scheduler,
                                  denoise_at, lambda _f: float(cfg), prompts, int(seed), "increment",
                                  control_net=control_net, control_image=ctrl,
@@ -226,7 +248,7 @@ class DifforumRestyle:
         try:
             import cv2  # noqa: F401
 
-            from ..core.flow import _flow_cur_to_prev, _warp_by_flow
+            from ..core.flow import flow_between, warp_with_validity
             has_flow = True
         except Exception:
             has_flow = False
@@ -238,6 +260,7 @@ class DifforumRestyle:
                 style=style, denoise=float(denoise), steps=int(steps), cfg=run_cfg, sampler=sampler_name,
                 scheduler=scheduler, cadence=int(cadence), size=[w, h], n=n, seed=int(seed),
                 feedback=preset["feedback"], hold=preset["hold"], ranges=ranges, flow=float(flow_scale),
+                flow_method=flow_method, occlusion=bool(occlusion), noise=noise_mode, boil=float(boil),
                 engine=engine.describe() if engine is not None else "ksampler",
                 control=float(control_strength) if control_net is not None else 0.0,
                 frames=float(video[..., :3].float().mean()), init=init_video is not None))
@@ -259,10 +282,16 @@ class DifforumRestyle:
                 img = cache.load(f)
                 cached += 1
             else:
-                aligned = None
+                aligned, valid = None, None
                 if prev_out is not None:
-                    aligned = _warp_by_flow(prev_out, _flow_cur_to_prev(g, prev_g, float(flow_scale))) \
-                        if has_flow else prev_out
+                    if has_flow:
+                        aligned, valid = warp_with_validity(prev_out, g, prev_g, float(flow_scale),
+                                                            flow_method, bool(occlusion))
+                        if noise_mode == "warped":
+                            wn_state["flow"] = flow_between(g, prev_g, float(flow_scale), flow_method)
+                            wn_state["mask"] = valid
+                    else:
+                        aligned = prev_out
                 fb = float(opt(f, "feedback", preset["feedback"]))
                 hold = float(opt(f, "hold", preset["hold"]))
                 cad = max(1, int(opt(f, "cadence", cadence)))
@@ -270,7 +299,11 @@ class DifforumRestyle:
                     .startswith(("per", "incr", "boil"))
                 if (f - first) % cad == 0 or f == last - 1 or aligned is None:
                     base_img = paint_src[f:f + 1]
-                    init = base_img if aligned is None or fb <= 0 else base_img * (1.0 - fb) + aligned * fb
+                    if aligned is None or fb <= 0:
+                        init = base_img
+                    else:
+                        w_fb = fb * (valid if valid is not None else 1.0)
+                        init = base_img * (1.0 - w_fb) + aligned * w_fb
                     noise = float(preset["noise"])
                     if noise > 0:
                         init = (init + noise * torch.randn(init.shape, generator=gen)).clamp(0, 1)
@@ -280,7 +313,10 @@ class DifforumRestyle:
                         img = match_color(img, cur, strength=hold)
                     keys += 1
                 else:
-                    img = aligned
+                    # in-between frame: follow the flow, but where it is not trusted take the
+                    # source frame recoloured to the last painted one (no smeared borders)
+                    img = aligned if valid is None else \
+                        aligned * valid + match_color(paint_src[f:f + 1], aligned, strength=1.0) * (1 - valid)
                 img = img.clamp(0, 1)
                 if cache is not None:
                     cache.save(f, img)
@@ -296,6 +332,8 @@ class DifforumRestyle:
                   f"{dt:.0f}s ({dt / made:.2f}s/frame)"
                   + (f"\n  cache {cache.dir}" if cache is not None else "")
                   + (f"\n  ranges: {len(rng)}" if rng else "")
+                  + f"\n  flow {flow_method}{' + occlusion' if occlusion else ''}, noise {noise_mode}"
+                  + (f" (boil {float(boil):.2f})" if noise_mode == "warped" else "")
                   + ("" if has_flow else "\n  ! OpenCV missing: feedback is not flow-aligned"))
         slow = launch_warning()
         if slow:
