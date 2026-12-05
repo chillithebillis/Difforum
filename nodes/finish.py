@@ -150,6 +150,11 @@ class DifforumRestyle:
                           "tooltip": "In-betweens when cadence > 1. flow = both painted keys carried by the "
                                      "clip's motion (smooth); hold = repeat the key (stop motion on twos / "
                                      "threes); crossfade = plain dissolve between keys."}),
+                "mask": ("MASK", {"tooltip": "Subject mask (SAM 3.1...). Inside it `mask_feedback` replaces "
+                                             "`feedback`: carry more of the painted subject so it stays itself "
+                                             "while the background boils."}),
+                "mask_feedback": ("FLOAT", {"default": 0.7, "min": 0.0, "max": 1.0, "step": 0.05,
+                                  "tooltip": "Feedback inside the mask (outside keeps `feedback`)."}),
                 "cache_name": ("STRING", {"default": "",
                                "tooltip": "Resume: every painted frame is saved to output/difforum_cache/"
                                           "<name>/; a re-run skips frames already there. Empty = off."}),
@@ -166,7 +171,8 @@ class DifforumRestyle:
             seed_mode="fixed", color_hold=0.5, follow_energy=True, flow_scale=0.5, control_net=None,
             control_image=None, control_strength=0.6, engine=None, init_video=None, ranges="",
             start_frame=0, end_frame=0, prev_frame=None, cache_name="",
-            flow_method="farneback", occlusion=True, noise_mode="seed", boil=0.3, tween="flow"):
+            flow_method="farneback", occlusion=True, noise_mode="seed", boil=0.3, tween="flow",
+            mask=None, mask_feedback=0.7):
         from ..core.color import match_color
         from ..core.engine import resize_bhwc
         from ..core.state import FrameCache, resolve_dir
@@ -265,7 +271,8 @@ class DifforumRestyle:
                 scheduler=scheduler, cadence=int(cadence), size=[w, h], n=n, seed=int(seed),
                 feedback=preset["feedback"], hold=preset["hold"], ranges=ranges, flow=float(flow_scale),
                 flow_method=flow_method, occlusion=bool(occlusion), noise=noise_mode, boil=float(boil),
-                tween=tween,
+                tween=tween, mask=float(mask.float().mean()) if mask is not None else -1.0,
+                mask_feedback=float(mask_feedback),
                 engine=engine.describe() if engine is not None else "ksampler",
                 control=float(control_strength) if control_net is not None else 0.0,
                 frames=float(video[..., :3].float().mean()), init=init_video is not None))
@@ -311,6 +318,10 @@ class DifforumRestyle:
                 out.append(img_i)
             pending.clear()
 
+        subj = None
+        if mask is not None:
+            from ..core.controlmaps import mask_bhw1
+            subj = mask_bhw1(mask, n, h, w)[first:last]
         t0 = time.perf_counter()
         for f in range(first, last):
             check_interrupt()
@@ -345,7 +356,9 @@ class DifforumRestyle:
                     if aligned is None or fb <= 0:
                         init = base_img
                     else:
-                        w_fb = fb * (valid if valid is not None else 1.0)
+                        fb_map = fb if subj is None else fb * (1 - subj[f - first:f - first + 1]) + \
+                            float(mask_feedback) * subj[f - first:f - first + 1]
+                        w_fb = fb_map * (valid if valid is not None else 1.0)
                         init = base_img * (1.0 - w_fb) + aligned * w_fb
                     noise = float(preset["noise"])
                     if noise > 0:

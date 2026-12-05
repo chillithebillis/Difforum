@@ -338,7 +338,7 @@
    ],
    "size": [
     360,
-    840
+    885
    ],
    "flags": {},
    "order": 9,
@@ -403,6 +403,11 @@
      "name": "prev_frame",
      "type": "IMAGE",
      "link": null
+    },
+    {
+     "name": "mask",
+     "type": "MASK",
+     "link": null
     }
    ],
    "outputs": [
@@ -452,6 +457,7 @@
     "seed",
     0.3,
     "flow",
+    0.7,
     "klein_restyle"
    ]
   },
@@ -872,7 +878,7 @@
     1198,
     824,
     748,
-    950
+    995
    ],
    "color": "#a1309b",
    "font_size": 22,

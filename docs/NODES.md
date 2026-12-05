@@ -556,6 +556,35 @@ calibration, noise seeding and chunked rendering.
 
 **Outputs:** `options` (DIFFORUM_OPTIONS)
 
+### Difforum · Control Maps
+
+`Difforum_ControlMaps`
+
+Make control maps hold still before a ControlNet sees them.
+
+- depth: one range for the whole clip (no breathing) + smoothing along the clip's motion
+- line: soft XDoG pencil (or Sobel), blurred and scaled - a light line, not Canny texture
+- mask (SAM, any MASK): full control on the subject, `outside_*` on the rest
+- combined: depth with the light line drawn in, for single-input ControlNets
+
+| input | type | default | notes |
+|---|---|---|---|
+| `images` | IMAGE |  | The clip (or frames) the maps are made for. |
+| `depth_normalize` | choice (clip, frame, off) | clip | clip = one depth range for the whole shot: the map stops breathing. |
+| `temporal` | FLOAT | 0.5 | Smooth the maps along the clip's own motion (0 = off). |
+| `line` | choice (xdog, sobel, none) | xdog | xdog = soft pencil line, steady over time; sobel = gradient edges. |
+| `line_detail` | FLOAT | 0.8 | Line scale (blur sigma): low = fine detail, high = only big shapes. |
+| `line_softness` | FLOAT | 1.0 | Blur applied to the line map afterwards. |
+| `line_strength` | FLOAT | 0.6 | Brightness of the line map (a light line = 0.3-0.6). |
+| `combine_line` | FLOAT | 0.25 | How much line is drawn into the `combined` depth map. |
+| `depth` *(optional)* | IMAGE |  | Depth batch (Depth Anything 3 / V2, any). Without it, depth = grey. |
+| `mask` *(optional)* | MASK |  | Subject mask (SAM 3.1, rembg...). 1 = subject. |
+| `outside_line` *(optional)* | FLOAT | 0.25 | Line kept outside the mask (0 = background has no line). |
+| `outside_depth_blur` *(optional)* | FLOAT | 12.0 | Blur of the depth outside the mask: keeps the layout, frees the detail. |
+| `mask_feather` *(optional)* | FLOAT | 6.0 |  |
+
+**Outputs:** `depth` (IMAGE), `line` (IMAGE), `combined` (IMAGE), `mask` (MASK), `info` (STRING)
+
 ### Difforum · Engine · Fun Control (Z-Image / Qwen)
 
 `Difforum_EngineFunControl`
@@ -666,6 +695,8 @@ color_hold as set. Connect a Director to use its scene prompts and energy.
 | `noise_mode` *(optional)* | choice (seed, warped) | seed | warped: the sampling noise travels with the picture (texture sticks to surfaces). KSampler path only. |
 | `boil` *(optional)* | FLOAT | 0.3 | warped noise: share of fresh noise per frame. 0 = glued to motion, 1 = new noise every frame (classic boil). |
 | `tween` *(optional)* | choice (flow, hold, crossfade) | flow | In-betweens when cadence > 1. flow = both painted keys carried by the clip's motion (smooth); hold = repeat the key (stop motion on twos / threes); crossfade = plain dissolve between keys. |
+| `mask` *(optional)* | MASK |  | Subject mask (SAM 3.1...). Inside it `mask_feedback` replaces `feedback`: carry more of the painted subject so it stays itself while the background boils. |
+| `mask_feedback` *(optional)* | FLOAT | 0.7 | Feedback inside the mask (outside keeps `feedback`). |
 | `cache_name` *(optional)* | STRING |  | Resume: every painted frame is saved to output/difforum_cache/<name>/; a re-run skips frames already there. Empty = off. |
 
 **Outputs:** `frames` (IMAGE), `report` (STRING)

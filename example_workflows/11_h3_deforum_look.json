@@ -2099,7 +2099,7 @@
    ],
    "size": [
     360,
-    840
+    885
    ],
    "flags": {},
    "order": 42,
@@ -2164,6 +2164,11 @@
      "name": "prev_frame",
      "type": "IMAGE",
      "link": null
+    },
+    {
+     "name": "mask",
+     "type": "MASK",
+     "link": null
     }
    ],
    "outputs": [
@@ -2212,6 +2217,7 @@
     "seed",
     0.3,
     "flow",
+    0.7,
     ""
    ]
   },
@@ -2255,7 +2261,7 @@
    "type": "Difforum_LookMix",
    "pos": [
     5198,
-    2228
+    2273
    ],
    "size": [
     300,
@@ -3180,7 +3186,7 @@
     5174,
     1142,
     1168,
-    950
+    995
    ],
    "color": "#a1309b",
    "font_size": 22,
@@ -3191,7 +3197,7 @@
    "title": "Look Mix",
    "bounding": [
     5174,
-    2162,
+    2207,
     348,
     410
    ],
