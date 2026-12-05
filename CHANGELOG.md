@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.2.0 (in progress, branch `v1.2-flow`)
+
+Temporal quality for Restyle: the previous frame is only carried where the motion can be trusted,
+and the sampling noise can travel with the picture.
+
+### New
+- **Occlusion-aware feedback** (`occlusion`, on by default): forward-backward flow consistency plus an
+  out-of-frame check give a per-pixel validity mask. Feedback and in-between (cadence) frames use the
+  warped previous frame only where it is valid; elsewhere the source frame, recoloured to the last
+  painted one. Removes ghosts on occlusions and the smeared, trembling borders that `border` padding made.
+- **RAFT flow** (`flow_method: raft`): torchvision RAFT-small, sharper and steadier than Farneback on
+  fast motion; weights download once; falls back to Farneback when unavailable.
+- **Warped noise** (`noise_mode: warped`, `boil`): latent noise is advected along the flow so texture
+  sticks to surfaces instead of the screen. `boil` mixes fresh noise per frame (0 = glued to motion,
+  1 = new noise every frame), variance-preserving; occluded areas always get fresh noise.
+  KSampler path for now (engines keep seed noise).
+- Report lists flow method, occlusion and noise mode; the resume cache keys include them.
+
+
 ## 1.1.0
 
 Restyle becomes model-agnostic: the feedback loop (flow, colour hold, cadence) stays, and an

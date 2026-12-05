@@ -658,6 +658,10 @@ color_hold as set. Connect a Director to use its scene prompts and energy.
 | `start_frame` *(optional)* | INT | 0 | Render a chunk: first frame (with `prev_frame` for continuity). |
 | `end_frame` *(optional)* | INT | 0 | Last frame + 1 of the chunk. 0 = to the end. |
 | `prev_frame` *(optional)* | IMAGE |  | Last painted frame of the previous chunk (feedback continues across chunks). |
+| `flow_method` *(optional)* | choice (farneback, raft) | farneback | raft: sharper, steadier flow (torchvision RAFT-small, weights download once). Falls back to farneback if unavailable. |
+| `occlusion` *(optional)* | BOOLEAN | True | Only carry the previous frame where the flow round-trips and stays inside the frame: no ghosts on occlusions, no smeared borders. |
+| `noise_mode` *(optional)* | choice (seed, warped) | seed | warped: the sampling noise travels with the picture (texture sticks to surfaces). KSampler path only. |
+| `boil` *(optional)* | FLOAT | 0.3 | warped noise: share of fresh noise per frame. 0 = glued to motion, 1 = new noise every frame (classic boil). |
 | `cache_name` *(optional)* | STRING |  | Resume: every painted frame is saved to output/difforum_cache/<name>/; a re-run skips frames already there. Empty = off. |
 
 **Outputs:** `frames` (IMAGE), `report` (STRING)

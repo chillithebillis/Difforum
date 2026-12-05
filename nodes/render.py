@@ -59,7 +59,8 @@ def key_hook(key_images, key_indices, w, h, pull, approach):
 
 def make_diffuser(model, vae, positive, negative, steps, cfg, sampler_name, scheduler,
                   strength_at, cfg_at, prompts, seed, seed_mode,
-                  control_net=None, control_image=None, control_strength=0.6, step_scaling="fixed"):
+                  control_net=None, control_image=None, control_strength=0.6, step_scaling="fixed",
+                  noise_at=None):
     """The img2img step the engine calls on key frames.
 
     step_scaling "by energy": a frame at denoise d runs ceil(steps * d) steps
@@ -93,14 +94,37 @@ def make_diffuser(model, vae, positive, negative, steps, cfg, sampler_name, sche
         n_steps = int(steps)
         if step_scaling.startswith("by energy") and 0.0 < denoise < 1.0:
             n_steps = max(1, math.ceil(n_steps * denoise))
-        out = common_ksampler(model, seed_f, n_steps, float(cfg_at(f)), sampler_name,
-                              scheduler, pos, neg, latent, denoise=denoise)[0]
+        custom = noise_at(f, latent["samples"].shape) if noise_at is not None else None
+        if custom is not None:
+            out = _sample_with_noise(model, custom, seed_f, n_steps, float(cfg_at(f)), sampler_name,
+                                     scheduler, pos, neg, latent, denoise)
+        else:
+            out = common_ksampler(model, seed_f, n_steps, float(cfg_at(f)), sampler_name,
+                                  scheduler, pos, neg, latent, denoise=denoise)[0]
         image = vae.decode(out["samples"])
         if image.dim() == 5:                 # video VAEs return [B,T,H,W,C]
             image = image.reshape(-1, *image.shape[-3:])
         return image[:1]
 
     return diffuse
+
+
+def _sample_with_noise(model, noise, seed, steps, cfg, sampler_name, scheduler, pos, neg, latent, denoise):
+    """common_ksampler with our own noise tensor (warped noise)."""
+    import comfy.sample
+    lat = latent["samples"]
+    if hasattr(comfy.sample, "fix_empty_latent_channels"):
+        lat = comfy.sample.fix_empty_latent_channels(model, lat)
+    noise = noise.to(lat.dtype)
+    if tuple(noise.shape) != tuple(lat.shape):
+        noise = torch.nn.functional.interpolate(noise, size=lat.shape[-2:], mode="nearest")
+        if noise.shape[1] != lat.shape[1]:
+            noise = torch.randn(lat.shape, generator=torch.Generator().manual_seed(int(seed)))
+    samples = comfy.sample.sample(model, noise, steps, cfg, sampler_name, scheduler, pos, neg, lat,
+                                  denoise=denoise, seed=int(seed))
+    out = latent.copy()
+    out["samples"] = samples
+    return out
 
 
 _WARNED = []
