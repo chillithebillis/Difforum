@@ -173,3 +173,15 @@ def test_restyle_run_does_not_shadow_inputs():
     assigned = {t.id for n in ast.walk(run) if isinstance(n, ast.Assign)
                 for t in n.targets if isinstance(t, ast.Name)}
     assert "boil" not in assigned and "noise_mode" not in assigned and "flow_method" not in assigned, params & assigned
+
+
+def test_blend_conditioning_keeps_longer_prompt():
+    import torch
+    from core.prompt import blend_conditioning
+    short = [[torch.ones(1, 4, 8), {"pooled_output": torch.ones(1, 8)}]]
+    long_ = [[torch.full((1, 10, 8), 2.0), {"pooled_output": torch.zeros(1, 8), "attention_mask": torch.ones(1, 10)}]]
+    out = blend_conditioning(short, long_, 0.5)
+    assert out[0][0].shape[1] == 10            # the longer prompt is not cut
+    assert torch.allclose(out[0][0][0, 6], torch.full((8,), 1.0))  # its tail fades in/out, not lost
+    out2 = blend_conditioning(long_, short, 0.5)
+    assert out2[0][0].shape[1] == 10 and out2[0][1]["attention_mask"].shape[-1] == 10

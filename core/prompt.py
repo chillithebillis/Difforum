@@ -107,7 +107,7 @@ def blend_conditioning(cond_to, cond_from, to_strength: float):
     Weighted blend of two CONDITIONINGs (ComfyUI addWeighted semantics).
 
     result = cond_to * to_strength + cond_from * (1 - to_strength)
-    Shapes are reconciled by truncating/zero-padding the token dimension.
+    Shapes are reconciled by zero-padding both to the longer token length.
     """
     import torch
 
@@ -118,19 +118,30 @@ def blend_conditioning(cond_to, cond_from, to_strength: float):
 
     cf = cond_from[0][0]
     pooled_from = cond_from[0][1].get("pooled_output", None)
+
+    def _pad(t, length):
+        if t.shape[1] >= length:
+            return t
+        pad = torch.zeros((t.shape[0], length - t.shape[1], t.shape[2]), dtype=t.dtype, device=t.device)
+        return torch.cat([t, pad], dim=1)
+
     out = []
     for i in range(len(cond_to)):
         t1 = cond_to[i][0]
         pooled_to = cond_to[i][1].get("pooled_output", pooled_from)
-        t0 = cf[:, : t1.shape[1]]
-        if t0.shape[1] < t1.shape[1]:
-            pad = torch.zeros(
-                (t0.shape[0], t1.shape[1] - t0.shape[1], t0.shape[2]),
-                dtype=t0.dtype, device=t0.device,
-            )
-            t0 = torch.cat([t0, pad], dim=1)
-        tw = t1 * to_strength + t0 * (1.0 - to_strength)
+        # pad both to the longer sequence: LLM encoders (Qwen, T5, Mistral) give prompts of very
+        # different lengths, and truncating the longer one cut its concepts off mid-travel
+        length = max(t1.shape[1], cf.shape[1])
+        a, b = _pad(t1, length), _pad(cf.to(t1.dtype), length)
+        tw = a * to_strength + b * (1.0 - to_strength)
         meta = cond_to[i][1].copy()
+        masks = [m for m in (cond_to[i][1].get("attention_mask"), cond_from[0][1].get("attention_mask"))
+                 if m is not None]
+        if masks:  # union of both prompts' real tokens, at the blended length
+            m = torch.zeros((masks[0].shape[0], length), dtype=masks[0].dtype, device=masks[0].device)
+            for mk in masks:
+                m[:, : mk.shape[-1]] = torch.maximum(m[:, : mk.shape[-1]], mk.reshape(mk.shape[0], -1).to(m.dtype))
+            meta["attention_mask"] = m
         if pooled_from is not None and pooled_to is not None:
             meta["pooled_output"] = pooled_to * to_strength + pooled_from * (1.0 - to_strength)
         out.append([tw, meta])
