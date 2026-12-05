@@ -1249,7 +1249,7 @@
    ],
    "size": [
     360,
-    720
+    816
    ],
    "flags": {},
    "order": 25,
@@ -1355,6 +1355,10 @@
     "",
     0,
     0,
+    "farneback",
+    true,
+    "seed",
+    0.3,
     ""
    ],
    "title": "Restyle (keyframe polish)"
@@ -3082,7 +3086,7 @@
     7108,
     0,
     808,
-    830
+    926
    ],
    "color": "#b06634",
    "font_size": 22,
