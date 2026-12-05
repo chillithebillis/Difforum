@@ -595,8 +595,11 @@ ModelSamplingMiniMaxH3 at 1.0 / 1.0. VAE: the P-H3 VAE. Conditioning:
 p-h3-image Conditioning (prompt, width / height = Restyle working size,
 multiple of 32) -> `positive` here or into Restyle.
 
-Restyle denoise is snapped to the distilled grid: ~0.93 (4 steps),
-0.88 (3), 0.81 (2), 0.53 (1). Restyle steps / cfg / scheduler are ignored.
+snap "range" (default): Restyle denoise 0..1 maps onto start sigma 0.6..0.98,
+then the nearest grid point - the useful band of a top-heavy distilled grid
+(denoise 0.45 -> 0.81, 2 steps; 0.75 -> 0.88, 3 steps; 0.9 -> 0.95, 5 steps).
+"nearest" / "floor" read denoise as the sigma itself (0.53 = a polish pass).
+Restyle steps / cfg / scheduler are ignored.
 euler keeps the frame deterministic for a given input (calmer video);
 er_sde re-injects noise every step (more boil).
 
@@ -604,7 +607,7 @@ er_sde re-injects noise every step (more boil).
 |---|---|---|---|
 | `sampler_name` | choice (euler, er_sde, res_multistep, dpmpp_2m) | euler | Sampler. euler / dpmpp_2m for regular models, euler_ancestral or lcm for turbo. |
 | `sigmas` | STRING | 1.0, 0.984753, 0.967905, 0.951688, 0.... | The distilled schedule; img2img starts at a point of it. |
-| `snap` | choice (nearest, floor) | nearest | nearest grid point to the denoise, or the next one below it. |
+| `snap` | choice (range, nearest, floor) | range | range: denoise 0..1 -> start sigma 0.6..0.98 (useful band). nearest / floor: denoise is the start sigma itself. |
 | `positive` *(optional)* | CONDITIONING |  | From p-h3-image Conditioning. Without it Restyle's positive is used (it must come from the same node). |
 
 **Outputs:** `engine` (DIFFORUM_ENGINE)
