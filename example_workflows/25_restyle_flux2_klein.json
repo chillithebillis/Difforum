@@ -1,0 +1,920 @@
+{
+ "last_node_id": 16,
+ "last_link_id": 16,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "Difforum_Switches",
+   "pos": [
+    24,
+    66
+   ],
+   "size": [
+    340,
+    228
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "Difforum_Switches",
+    "locked": [
+     "0 · Control",
+     "1 · Source",
+     "Models"
+    ],
+    "modes": {
+     "Restyle (look pass)": "bypass",
+     "Upscale 2K": "bypass",
+     "Output": "mute"
+    }
+   },
+   "widgets_values": [],
+   "title": "Workflow Switches"
+  },
+  {
+   "id": 2,
+   "type": "MarkdownNote",
+   "pos": [
+    24,
+    350
+   ],
+   "size": [
+    480,
+    360
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "MarkdownNote"
+   },
+   "widgets_values": [
+    "## Flux.2 Klein 4B restyle\n\nKlein 4B is a 4-step distilled Flux.2: the fastest Flux for a per-frame loop. No ControlNet here, so the shapes come from the source frame and the feedback: keep `denoise` 0.5-0.7.\n\n- Text encoder: Qwen3 4B (CLIPLoader type flux2), VAE: flux2-vae.\n- 4 steps, cfg 1, euler / simple.\n- `cache_name` = resume; frames are saved as they are made."
+   ]
+  },
+  {
+   "id": 3,
+   "type": "LoadVideo",
+   "pos": [
+    622,
+    66
+   ],
+   "size": [
+    360,
+    420
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "VIDEO",
+     "type": "VIDEO",
+     "links": [
+      1
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadVideo"
+   },
+   "widgets_values": [
+    "input.mp4",
+    "image"
+   ]
+  },
+  {
+   "id": 4,
+   "type": "GetVideoComponents",
+   "pos": [
+    1022,
+    66
+   ],
+   "size": [
+    260,
+    120
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "link": 1
+    }
+   ],
+   "outputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "links": [
+      4
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "audio",
+     "type": "AUDIO",
+     "links": [
+      13
+     ],
+     "slot_index": 1
+    },
+    {
+     "name": "fps",
+     "type": "FLOAT",
+     "links": [
+      14
+     ],
+     "slot_index": 2
+    },
+    {
+     "name": "bit_depth",
+     "type": "COMBO",
+     "links": [],
+     "slot_index": 3
+    },
+    {
+     "name": "color_space",
+     "type": "COMBO",
+     "links": [],
+     "slot_index": 4
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "GetVideoComponents"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 5,
+   "type": "UNETLoader",
+   "pos": [
+    24,
+    890
+   ],
+   "size": [
+    360,
+    90
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      5
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "UNETLoader"
+   },
+   "widgets_values": [
+    "flux-2-klein-4b-fp8.safetensors",
+    "default"
+   ]
+  },
+  {
+   "id": 6,
+   "type": "CLIPLoader",
+   "pos": [
+    24,
+    1036
+   ],
+   "size": [
+    360,
+    110
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "CLIP",
+     "type": "CLIP",
+     "links": [
+      2
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPLoader"
+   },
+   "widgets_values": [
+    "qwen_3_4b_fp8_mixed.safetensors",
+    "flux2",
+    "default"
+   ]
+  },
+  {
+   "id": 7,
+   "type": "VAELoader",
+   "pos": [
+    24,
+    1202
+   ],
+   "size": [
+    300,
+    80
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "VAE",
+     "type": "VAE",
+     "links": [
+      6
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAELoader"
+   },
+   "widgets_values": [
+    "flux2-vae.safetensors"
+   ]
+  },
+  {
+   "id": 8,
+   "type": "CLIPTextEncode",
+   "pos": [
+    424,
+    890
+   ],
+   "size": [
+    380,
+    160
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 2
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "links": [
+      3,
+      7
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPTextEncode"
+   },
+   "widgets_values": [
+    "a boxer throwing punches, hand-painted gouache illustration, bold flat colour, paper texture, visible brush strokes"
+   ],
+   "title": "Look / style (positive)"
+  },
+  {
+   "id": 9,
+   "type": "ConditioningZeroOut",
+   "pos": [
+    844,
+    890
+   ],
+   "size": [
+    260,
+    60
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "conditioning",
+     "type": "CONDITIONING",
+     "link": 3
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "links": [
+      8
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ConditioningZeroOut"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 10,
+   "type": "Difforum_Restyle",
+   "pos": [
+    1222,
+    890
+   ],
+   "size": [
+    360,
+    816
+   ],
+   "flags": {},
+   "order": 9,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "video",
+     "type": "IMAGE",
+     "link": 4
+    },
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 5
+    },
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 7
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 8
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 6
+    },
+    {
+     "name": "direction",
+     "type": "DIFFORUM_DIRECTION",
+     "link": null
+    },
+    {
+     "name": "prompts",
+     "type": "DIFFORUM_PROMPT",
+     "link": null
+    },
+    {
+     "name": "control_net",
+     "type": "CONTROL_NET",
+     "link": null
+    },
+    {
+     "name": "control_image",
+     "type": "IMAGE",
+     "link": null
+    },
+    {
+     "name": "engine",
+     "type": "DIFFORUM_ENGINE",
+     "link": null
+    },
+    {
+     "name": "init_video",
+     "type": "IMAGE",
+     "link": null
+    },
+    {
+     "name": "prev_frame",
+     "type": "IMAGE",
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "name": "frames",
+     "type": "IMAGE",
+     "links": [
+      10,
+      16
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "report",
+     "type": "STRING",
+     "links": [
+      9
+     ],
+     "slot_index": 1
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "Difforum_Restyle"
+   },
+   "widgets_values": [
+    "animatediff boil",
+    0.6,
+    4,
+    1.0,
+    "euler",
+    "simple",
+    1,
+    1024,
+    0,
+    "fixed",
+    0.35,
+    "fixed",
+    0.5,
+    true,
+    0.5,
+    0.6,
+    "",
+    0,
+    0,
+    "farneback",
+    true,
+    "seed",
+    0.3,
+    "klein_restyle"
+   ]
+  },
+  {
+   "id": 11,
+   "type": "PreviewAny",
+   "pos": [
+    1622,
+    890
+   ],
+   "size": [
+    300,
+    160
+   ],
+   "flags": {},
+   "order": 10,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "source",
+     "type": "*",
+     "link": 9
+    }
+   ],
+   "outputs": [
+    {
+     "name": "STRING",
+     "type": "STRING",
+     "links": [],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "widgets_values": [],
+   "title": "Restyle report"
+  },
+  {
+   "id": 12,
+   "type": "UpscaleModelLoader",
+   "pos": [
+    2040,
+    890
+   ],
+   "size": [
+    320,
+    80
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "UPSCALE_MODEL",
+     "type": "UPSCALE_MODEL",
+     "links": [
+      11
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "UpscaleModelLoader"
+   },
+   "widgets_values": [
+    "RealESRGAN_x4plus.safetensors"
+   ],
+   "title": "Upscale model"
+  },
+  {
+   "id": 13,
+   "type": "Difforum_Upscale",
+   "pos": [
+    2400,
+    890
+   ],
+   "size": [
+    320,
+    200
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "frames",
+     "type": "IMAGE",
+     "link": 10
+    },
+    {
+     "name": "upscale_model",
+     "type": "UPSCALE_MODEL",
+     "link": 11
+    }
+   ],
+   "outputs": [
+    {
+     "name": "frames",
+     "type": "IMAGE",
+     "links": [
+      12
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [],
+     "slot_index": 1
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "Difforum_Upscale"
+   },
+   "widgets_values": [
+    "2K (2048 long edge)",
+    "lanczos",
+    0.15,
+    16,
+    "auto (when enlarging 2x or more)"
+   ]
+  },
+  {
+   "id": 14,
+   "type": "CreateVideo",
+   "pos": [
+    3238,
+    890
+   ],
+   "size": [
+    260,
+    100
+   ],
+   "flags": {},
+   "order": 13,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 12
+    },
+    {
+     "name": "audio",
+     "type": "AUDIO",
+     "link": 13
+    },
+    {
+     "name": "fps",
+     "type": "FLOAT",
+     "link": 14,
+     "widget": {
+      "name": "fps"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "VIDEO",
+     "type": "VIDEO",
+     "links": [
+      15
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CreateVideo"
+   },
+   "widgets_values": [
+    24.0
+   ]
+  },
+  {
+   "id": 15,
+   "type": "SaveVideo",
+   "pos": [
+    3538,
+    890
+   ],
+   "size": [
+    480,
+    420
+   ],
+   "flags": {},
+   "order": 14,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "link": 15
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveVideo"
+   },
+   "widgets_values": [
+    "video/difforum_klein",
+    "auto",
+    "auto"
+   ]
+  },
+  {
+   "id": 16,
+   "type": "Difforum_Manifest",
+   "pos": [
+    2838,
+    890
+   ],
+   "size": [
+    360,
+    120
+   ],
+   "flags": {},
+   "order": 15,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "trigger",
+     "type": "*",
+     "link": 16
+    }
+   ],
+   "outputs": [
+    {
+     "name": "manifest",
+     "type": "STRING",
+     "links": [],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "Difforum_Manifest"
+   },
+   "widgets_values": [
+    "video/difforum_klein"
+   ]
+  }
+ ],
+ "links": [
+  [
+   1,
+   3,
+   0,
+   4,
+   0,
+   "VIDEO"
+  ],
+  [
+   2,
+   6,
+   0,
+   8,
+   0,
+   "CLIP"
+  ],
+  [
+   3,
+   8,
+   0,
+   9,
+   0,
+   "CONDITIONING"
+  ],
+  [
+   4,
+   4,
+   0,
+   10,
+   0,
+   "IMAGE"
+  ],
+  [
+   5,
+   5,
+   0,
+   10,
+   1,
+   "MODEL"
+  ],
+  [
+   6,
+   7,
+   0,
+   10,
+   4,
+   "VAE"
+  ],
+  [
+   7,
+   8,
+   0,
+   10,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   8,
+   9,
+   0,
+   10,
+   3,
+   "CONDITIONING"
+  ],
+  [
+   9,
+   10,
+   1,
+   11,
+   0,
+   "STRING"
+  ],
+  [
+   10,
+   10,
+   0,
+   13,
+   0,
+   "IMAGE"
+  ],
+  [
+   11,
+   12,
+   0,
+   13,
+   1,
+   "UPSCALE_MODEL"
+  ],
+  [
+   12,
+   13,
+   0,
+   14,
+   0,
+   "IMAGE"
+  ],
+  [
+   13,
+   4,
+   1,
+   14,
+   1,
+   "AUDIO"
+  ],
+  [
+   14,
+   4,
+   2,
+   14,
+   2,
+   "FLOAT"
+  ],
+  [
+   15,
+   14,
+   0,
+   15,
+   0,
+   "VIDEO"
+  ],
+  [
+   16,
+   10,
+   0,
+   16,
+   0,
+   "IMAGE"
+  ]
+ ],
+ "groups": [
+  {
+   "id": 1,
+   "title": "0 · Control",
+   "bounding": [
+    0,
+    0,
+    528,
+    754
+   ],
+   "color": "#444",
+   "font_size": 22,
+   "flags": {}
+  },
+  {
+   "id": 2,
+   "title": "1 · Source",
+   "bounding": [
+    598,
+    0,
+    708,
+    530
+   ],
+   "color": "#3f789e",
+   "font_size": 22,
+   "flags": {}
+  },
+  {
+   "id": 3,
+   "title": "Models",
+   "bounding": [
+    0,
+    824,
+    1128,
+    502
+   ],
+   "color": "#88A",
+   "font_size": 22,
+   "flags": {}
+  },
+  {
+   "id": 4,
+   "title": "Restyle (look pass)",
+   "bounding": [
+    1198,
+    824,
+    748,
+    926
+   ],
+   "color": "#a1309b",
+   "font_size": 22,
+   "flags": {}
+  },
+  {
+   "id": 5,
+   "title": "Upscale 2K",
+   "bounding": [
+    2016,
+    824,
+    728,
+    310
+   ],
+   "color": "#b58b2a",
+   "font_size": 22,
+   "flags": {}
+  },
+  {
+   "id": 6,
+   "title": "Output",
+   "bounding": [
+    2814,
+    824,
+    1228,
+    530
+   ],
+   "color": "#8A8",
+   "font_size": 22,
+   "flags": {}
+  }
+ ],
+ "config": {},
+ "extra": {
+  "ds": {
+   "scale": 0.55,
+   "offset": [
+    60,
+    80
+   ]
+  },
+  "difforum": "1.0",
+  "title": "25 · Restyle with Flux.2 Klein 4B (fast, distilled)"
+ },
+ "version": 0.4
+}
