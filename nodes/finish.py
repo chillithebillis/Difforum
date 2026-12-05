@@ -146,6 +146,10 @@ class DifforumRestyle:
                 "boil": ("FLOAT", {"default": 0.3, "min": 0.0, "max": 1.0, "step": 0.05,
                          "tooltip": "warped noise: share of fresh noise per frame. 0 = glued to motion, "
                                     "1 = new noise every frame (classic boil)."}),
+                "tween": (["flow", "hold", "crossfade"], {"default": "flow",
+                          "tooltip": "In-betweens when cadence > 1. flow = both painted keys carried by the "
+                                     "clip's motion (smooth); hold = repeat the key (stop motion on twos / "
+                                     "threes); crossfade = plain dissolve between keys."}),
                 "cache_name": ("STRING", {"default": "",
                                "tooltip": "Resume: every painted frame is saved to output/difforum_cache/"
                                           "<name>/; a re-run skips frames already there. Empty = off."}),
@@ -162,7 +166,7 @@ class DifforumRestyle:
             seed_mode="fixed", color_hold=0.5, follow_energy=True, flow_scale=0.5, control_net=None,
             control_image=None, control_strength=0.6, engine=None, init_video=None, ranges="",
             start_frame=0, end_frame=0, prev_frame=None, cache_name="",
-            flow_method="farneback", occlusion=True, noise_mode="seed", boil=0.3):
+            flow_method="farneback", occlusion=True, noise_mode="seed", boil=0.3, tween="flow"):
         from ..core.color import match_color
         from ..core.engine import resize_bhwc
         from ..core.state import FrameCache, resolve_dir
@@ -248,7 +252,7 @@ class DifforumRestyle:
         try:
             import cv2  # noqa: F401
 
-            from ..core.flow import flow_between, warp_with_validity
+            from ..core.flow import blend_tween, flow_between, warp_carry
             has_flow = True
         except Exception:
             has_flow = False
@@ -261,6 +265,7 @@ class DifforumRestyle:
                 scheduler=scheduler, cadence=int(cadence), size=[w, h], n=n, seed=int(seed),
                 feedback=preset["feedback"], hold=preset["hold"], ranges=ranges, flow=float(flow_scale),
                 flow_method=flow_method, occlusion=bool(occlusion), noise=noise_mode, boil=float(boil),
+                tween=tween,
                 engine=engine.describe() if engine is not None else "ksampler",
                 control=float(control_strength) if control_net is not None else 0.0,
                 frames=float(video[..., :3].float().mean()), init=init_video is not None))
@@ -270,9 +275,42 @@ class DifforumRestyle:
         gen = torch.Generator().manual_seed(int(seed))
         pbar = progress_bar(last - first)
         out, prev_out, prev_g, keys, cached = [], None, None, 0, 0
+        prev_conf = None
+        pending = []   # in-betweens waiting for the next painted key: (frame, a, conf_a, gray)
         if prev_frame is not None and first > 0:
             prev_out = resize_bhwc(prev_frame[-1:, ..., :3].float(), w, h)
             prev_g = _gray_u8(src[first - 1:first]) if has_flow else None
+
+        pending_key = [prev_out]   # the painted key the pending run started from
+
+        def resolve(key_img, key_g):
+            """Fill the pending in-betweens from both painted keys (bidirectional tween)."""
+            if not pending:
+                return
+            span = len(pending) + 1
+            b, cb, bg = key_img, torch.ones_like(key_img[..., :1]), key_g
+            filled = [None] * len(pending)
+            for i in range(len(pending) - 1, -1, -1):
+                fi, a, ca, gi = pending[i]
+                if tween == "hold":
+                    filled[i] = pending_key[0]
+                    continue
+                if tween == "crossfade":
+                    alpha = (i + 1) / span
+                    filled[i] = (pending_key[0] * (1 - alpha) + key_img * alpha).clamp(0, 1)
+                    continue
+                if has_flow:
+                    b, cb = warp_carry(b, cb, gi, bg, float(flow_scale), flow_method, bool(occlusion))
+                    bg = gi
+                alpha = (i + 1) / span
+                filled[i] = blend_tween(a, ca, b, cb, alpha).clamp(0, 1) if has_flow else \
+                    (a * (1 - alpha) + b * alpha).clamp(0, 1)
+            for (fi, _a, _c, _g), img_i in zip(pending, filled):
+                if cache is not None:
+                    cache.save(fi, img_i)
+                out.append(img_i)
+            pending.clear()
+
         t0 = time.perf_counter()
         for f in range(first, last):
             check_interrupt()
@@ -281,12 +319,17 @@ class DifforumRestyle:
             if cache is not None and cache.has(f):
                 img = cache.load(f)
                 cached += 1
+                resolve(img, g)
+                pending_key[0] = img
+                prev_conf = None
             else:
-                aligned, valid = None, None
+                aligned, valid, conf = None, None, None
                 if prev_out is not None:
                     if has_flow:
-                        aligned, valid = warp_with_validity(prev_out, g, prev_g, float(flow_scale),
-                                                            flow_method, bool(occlusion))
+                        c_in = prev_conf if prev_conf is not None else torch.ones_like(prev_out[..., :1])
+                        aligned, conf = warp_carry(prev_out, c_in, g, prev_g, float(flow_scale),
+                                                   flow_method, bool(occlusion))
+                        valid = conf
                         if noise_mode == "warped":
                             wn_state["flow"] = flow_between(g, prev_g, float(flow_scale), flow_method)
                             wn_state["mask"] = valid
@@ -311,18 +354,23 @@ class DifforumRestyle:
                     img = resize_bhwc(img, w, h)
                     if hold > 0:
                         img = match_color(img, cur, strength=hold)
+                    img = img.clamp(0, 1)
                     keys += 1
+                    resolve(img, g)
+                    pending_key[0] = img
+                    prev_conf = None
+                    if cache is not None:
+                        cache.save(f, img)
                 else:
-                    # in-between frame: follow the flow, but where it is not trusted take the
-                    # source frame recoloured to the last painted one (no smeared borders)
-                    img = aligned if valid is None else \
-                        aligned * valid + match_color(paint_src[f:f + 1], aligned, strength=1.0) * (1 - valid)
-                img = img.clamp(0, 1)
-                if cache is not None:
-                    cache.save(f, img)
+                    # in-between: carry the last key forward now, blend with the next key later
+                    pending.append((f, aligned, conf if conf is not None else torch.ones_like(aligned[..., :1]), g))
+                    prev_out, prev_g, prev_conf = aligned, g, conf
+                    pbar.update_absolute(f - first + 1, last - first)
+                    continue
             out.append(img)
             prev_out, prev_g = img, g
             pbar.update_absolute(f - first + 1, last - first)
+        resolve(prev_out, prev_g)  # safety: never drop frames
         dt = time.perf_counter() - t0
         made = max(1, last - first - cached)
         report = (f"restyle '{style}': frames {first}-{last - 1} of {n}, {w}x{h}, {keys} painted"
@@ -332,6 +380,7 @@ class DifforumRestyle:
                   f"{dt:.0f}s ({dt / made:.2f}s/frame)"
                   + (f"\n  cache {cache.dir}" if cache is not None else "")
                   + (f"\n  ranges: {len(rng)}" if rng else "")
+                  + (f"\n  tween {tween}" if int(cadence) > 1 else "")
                   + f"\n  flow {flow_method}{' + occlusion' if occlusion else ''}, noise {noise_mode}"
                   + (f" (boil {float(boil):.2f})" if noise_mode == "warped" else "")
                   + ("" if has_flow else "\n  ! OpenCV missing: feedback is not flow-aligned"))

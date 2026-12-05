@@ -1249,7 +1249,7 @@
    ],
    "size": [
     360,
-    816
+    840
    ],
    "flags": {},
    "order": 25,
@@ -1359,6 +1359,7 @@
     true,
     "seed",
     0.3,
+    "flow",
     ""
    ],
    "title": "Restyle (keyframe polish)"
@@ -3086,7 +3087,7 @@
     7108,
     0,
     808,
-    926
+    950
    ],
    "color": "#b06634",
    "font_size": 22,

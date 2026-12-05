@@ -5,11 +5,25 @@
 Temporal quality for Restyle: the previous frame is only carried where the motion can be trusted,
 and the sampling noise can travel with the picture.
 
+### Fixed
+- Restyle crashed on the sampler path (no engine) with `float() ... 'function'`: a local name shadowed
+  the new `boil` input.
+- Templates were still in the 1.1 widget order after the new Restyle inputs.
+
 ### New
 - **Occlusion-aware feedback** (`occlusion`, on by default): forward-backward flow consistency plus an
-  out-of-frame check give a per-pixel validity mask. Feedback and in-between (cadence) frames use the
-  warped previous frame only where it is valid; elsewhere the source frame, recoloured to the last
-  painted one. Removes ghosts on occlusions and the smeared, trembling borders that `border` padding made.
+  out-of-frame check give a per-pixel validity mask, carried along the chain of frames. Feedback uses
+  the warped previous frame only where it is valid. Removes ghosts on occlusions and the smeared,
+  trembling borders that `border` padding made.
+- **Bidirectional in-betweens** (cadence > 1): each in-between blends the previous painted key carried
+  forward and the next painted key carried backward, weighted by time and flow confidence. Revealed
+  areas are filled from painted frames only (the first v1.2 draft patched them with the recoloured
+  source frame, which read as a mask error on cadence 2).
+- **`tween`** (cadence > 1): `flow` (bidirectional, smooth), `hold` (repeat the key: stop motion on
+  twos / threes), `crossfade` (plain dissolve).
+- **Templates 24 / 25**: Flux.1 dev + style LoRA + ControlNet Union (depth), and Flux.2 Klein 4B.
+- **Prompt travel for LLM text encoders**: blends pad both prompts to the longer token length (a
+  shorter prompt no longer cuts the longer one's concepts) and keep a merged attention mask.
 - **RAFT flow** (`flow_method: raft`): torchvision RAFT-small, sharper and steadier than Farneback on
   fast motion; weights download once; falls back to Farneback when unavailable.
 - **Warped noise** (`noise_mode: warped`, `boil`): latent noise is advected along the flow so texture

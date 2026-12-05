@@ -665,6 +665,7 @@ color_hold as set. Connect a Director to use its scene prompts and energy.
 | `occlusion` *(optional)* | BOOLEAN | True | Only carry the previous frame where the flow round-trips and stays inside the frame: no ghosts on occlusions, no smeared borders. |
 | `noise_mode` *(optional)* | choice (seed, warped) | seed | warped: the sampling noise travels with the picture (texture sticks to surfaces). KSampler path only. |
 | `boil` *(optional)* | FLOAT | 0.3 | warped noise: share of fresh noise per frame. 0 = glued to motion, 1 = new noise every frame (classic boil). |
+| `tween` *(optional)* | choice (flow, hold, crossfade) | flow | In-betweens when cadence > 1. flow = both painted keys carried by the clip's motion (smooth); hold = repeat the key (stop motion on twos / threes); crossfade = plain dissolve between keys. |
 | `cache_name` *(optional)* | STRING |  | Resume: every painted frame is saved to output/difforum_cache/<name>/; a re-run skips frames already there. Empty = off. |
 
 **Outputs:** `frames` (IMAGE), `report` (STRING)

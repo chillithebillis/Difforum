@@ -185,3 +185,80 @@ def test_blend_conditioning_keeps_longer_prompt():
     assert torch.allclose(out[0][0][0, 6], torch.full((8,), 1.0))  # its tail fades in/out, not lost
     out2 = blend_conditioning(long_, short, 0.5)
     assert out2[0][0].shape[1] == 10 and out2[0][1]["attention_mask"].shape[-1] == 10
+
+
+def test_blend_tween_never_falls_back_to_source():
+    import torch
+    from core.flow import blend_tween
+    a = torch.zeros(1, 4, 4, 3)
+    b = torch.ones(1, 4, 4, 3)
+    none = torch.zeros(1, 4, 4, 1)
+    full = torch.ones(1, 4, 4, 1)
+    # nothing trusted: plain crossfade of the two painted keys
+    assert torch.allclose(blend_tween(a, none, b, none, 0.25), torch.full_like(a, 0.25))
+    # only the previous key trusted: take it
+    assert torch.allclose(blend_tween(a, full, b, none, 0.5), a)
+    # both trusted: time weighted
+    assert torch.allclose(blend_tween(a, full, b, full, 0.75), torch.full_like(a, 0.75))
+
+
+def test_warp_carry_keeps_shapes():
+    import numpy as np
+    import torch
+    from core.flow import warp_carry
+    g = (np.random.RandomState(0).rand(32, 48) * 255).astype(np.uint8)
+    img = torch.rand(1, 32, 48, 3)
+    out, conf = warp_carry(img, torch.ones(1, 32, 48, 1), g, g, 1.0, "farneback", True)
+    assert out.shape == img.shape and conf.shape == (1, 32, 48, 1)
+    assert float(conf.mean()) > 0.9   # identical frames: almost everything trusted
+
+
+class _ConstEngine(_FakeEngine):
+    """Paints every key as a smooth ramp that rises with the frame number."""
+
+    def build(self, ctx):
+        def diffuse(img, f, d, pos, neg, seed, steps, cfg, sampler, sched):
+            self.calls.append(dict(f=f))
+            ramp = torch.linspace(0, 0.4, img.shape[2]).view(1, 1, -1, 1)   # smooth painted look
+            return (ramp + 0.08 * f).expand_as(img).clone()
+        return diffuse
+
+
+def test_cadence_tweens_come_from_painted_keys_only():
+    """Cadence 3 on a noisy clip: in-betweens sit between the two painted keys, no source pixels."""
+    from difforum.nodes.finish import DifforumRestyle
+    eng = _ConstEngine()
+    g = torch.Generator().manual_seed(1)
+    bg = torch.rand(1, 64, 96, 3, generator=g)  # textured background: any leak shows as noise
+    video = bg.repeat(7, 1, 1, 1).clone()
+    for f in range(7):                          # a flat block sliding right uncovers the texture
+        x = 8 + 8 * f
+        video[f, 16:48, x:x + 24] = 0.5
+    frames, _ = DifforumRestyle().run(video, StubModel(), _c(), _c(), StubVAE(), "custom", 0.5, 8, 5.0,
+                                      "euler", "normal", 3, 64, 0, engine=eng, feedback=0.0,
+                                      color_hold=0.0)
+    keys = [c["f"] for c in eng.calls]
+    assert keys == [0, 3, 6] and frames.shape[0] == 7
+    for f in (1, 2, 4, 5):
+        k0, k1 = (0, 3) if f < 3 else (3, 6)
+        fr = frames[f]
+        hf = float((fr[:, 1:] - fr[:, :-1]).abs().mean() + (fr[1:] - fr[:-1]).abs().mean())
+        assert hf < 0.02, hf                                 # smooth: no source noise leaked in
+        lo, hi = float(frames[k0].mean()), float(frames[k1].mean())
+        assert lo - 0.03 <= float(fr.mean()) <= hi + 0.03    # between its two keys
+
+
+def test_tween_hold_is_stop_motion():
+    from difforum.nodes.finish import DifforumRestyle
+    video = torch.rand(7, 64, 64, 3)
+    for tween in ("hold", "crossfade", "flow"):
+        eng = _ConstEngine()
+        frames, rep = DifforumRestyle().run(video, StubModel(), _c(), _c(), StubVAE(), "custom", 0.5, 8, 5.0,
+                                            "euler", "normal", 3, 64, 0, engine=eng, feedback=0.0,
+                                            color_hold=0.0, tween=tween)
+        assert frames.shape[0] == 7 and f"tween {tween}" in rep
+        if tween == "hold":
+            assert torch.equal(frames[1], frames[0]) and torch.equal(frames[2], frames[0])
+            assert torch.equal(frames[4], frames[3])
+        if tween == "crossfade":
+            assert torch.allclose(frames[1], frames[0] * 2 / 3 + frames[3] / 3, atol=1e-5)

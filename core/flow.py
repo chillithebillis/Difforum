@@ -210,3 +210,36 @@ def warp_with_validity(prev: torch.Tensor, cur_g: np.ndarray, prev_g: np.ndarray
     f_pc = flow_between(prev_g, cur_g, scale, method)
     m = flow_validity(f_cp, f_pc)
     return aligned, torch.from_numpy(m)[None, ..., None].to(aligned.device, aligned.dtype)
+
+
+def warp_carry(img: torch.Tensor, conf: torch.Tensor, cur_g: np.ndarray, prev_g: np.ndarray,
+               scale: float = 0.5, method: str = "farneback", occlusion: bool = True):
+    """Warp `img` [1,H,W,3] and its confidence [1,H,W,1] onto the current frame.
+
+    The confidence is carried along the chain (warped, then multiplied by this step's
+    forward-backward validity), so a region that was occluded two frames ago stays
+    marked as untrusted instead of being smeared into a "valid" area.
+    """
+    f_cp = flow_between(cur_g, prev_g, scale, method)
+    aligned = _warp_by_flow(img, f_cp)
+    carried = _warp_by_flow(conf.expand(-1, -1, -1, 3).contiguous(), f_cp)[..., :1].clamp(0, 1)
+    if occlusion:
+        f_pc = flow_between(prev_g, cur_g, scale, method)
+        m = torch.from_numpy(flow_validity(f_cp, f_pc))[None, ..., None].to(aligned.device, aligned.dtype)
+        carried = carried * m
+    return aligned, carried
+
+
+def blend_tween(a: torch.Tensor, ca: torch.Tensor, b: torch.Tensor, cb: torch.Tensor, alpha: float,
+                eps: float = 1e-3) -> torch.Tensor:
+    """In-between frame from the previous key `a` (carried forward) and the next key `b`
+    (carried backward). Each side is weighted by its time distance and its confidence;
+    where neither side is trusted, fall back to the plain time crossfade of the two
+    painted keys (never to the raw source frame)."""
+    wa = (1.0 - alpha) * ca
+    wb = alpha * cb
+    tot = wa + wb
+    mixed = (a * wa + b * wb) / tot.clamp_min(eps)
+    plain = a * (1.0 - alpha) + b * alpha
+    k = (tot / 0.05).clamp(0, 1)          # smooth hand-over to the plain crossfade
+    return mixed * k + plain * (1 - k)
