@@ -40,11 +40,12 @@ def _gray_u8(img: torch.Tensor):
     return (img[0].mean(dim=-1).clamp(0, 1).cpu().numpy() * 255).astype(np.uint8)
 
 
-def _size(h: int, w: int, long_edge: int) -> tuple[int, int]:
+def _size(h: int, w: int, long_edge: int, mult: int = 8) -> tuple[int, int]:
+    m = max(8, int(mult))
     if long_edge <= 0:
-        return w // 8 * 8, h // 8 * 8
+        return max(m, w // m * m), max(m, h // m * m)
     s = long_edge / max(h, w)
-    return max(16, round(w * s / 8) * 8), max(16, round(h * s / 8) * 8)
+    return max(m, round(w * s / m) * m), max(m, round(h * s / m) * m)
 
 
 class _Mapped:
@@ -109,7 +110,7 @@ class DifforumRestyle:
                 "prompts": (PROMPT,),
                 "feedback": ("FLOAT", {"default": 0.35, "min": 0.0, "max": 0.95, "step": 0.05,
                              "tooltip": "custom: share of the previous stylized frame in the next one."}),
-                "seed_mode": (["fixed", "per frame"], {"default": "fixed",
+                "seed_mode": (["fixed", "per frame", "increment"], {"default": "fixed",
                               "tooltip": "custom: per frame = texture re-rolls every frame (boil / flicker)."}),
                 "color_hold": ("FLOAT", {"default": 0.5, "min": 0.0, "max": 1.0, "step": 0.05,
                                "tooltip": "custom: how much each frame keeps the source colours."}),
@@ -119,6 +120,23 @@ class DifforumRestyle:
                 "control_net": ("CONTROL_NET",),
                 "control_image": ("IMAGE",),
                 "control_strength": ("FLOAT", {"default": 0.6, "min": 0.0, "max": 3.0, "step": 0.05}),
+                "engine": ("DIFFORUM_ENGINE", {"tooltip": "How a frame is repainted: Engine · Fun Control "
+                                               "(Z-Image / Qwen) or Engine · P-H3. Empty = KSampler path."}),
+                "init_video": ("IMAGE", {"tooltip": "Frames to paint FROM (e.g. a Blender beauty pass). "
+                                         "`video` still drives flow and colour."}),
+                "ranges": ("STRING", {"default": "", "multiline": True,
+                           "tooltip": "Per frame-range overrides, one per line: "
+                                      "'0-35: cadence 1 feedback 0.1 seed fixed denoise 0.6'. "
+                                      "Keys: cadence, feedback, seed (fixed / per frame), denoise, hold."}),
+                "start_frame": ("INT", {"default": 0, "min": 0, "max": 100000,
+                                "tooltip": "Render a chunk: first frame (with `prev_frame` for continuity)."}),
+                "end_frame": ("INT", {"default": 0, "min": 0, "max": 100000,
+                              "tooltip": "Last frame + 1 of the chunk. 0 = to the end."}),
+                "prev_frame": ("IMAGE", {"tooltip": "Last painted frame of the previous chunk (feedback "
+                                         "continues across chunks)."}),
+                "cache_name": ("STRING", {"default": "",
+                               "tooltip": "Resume: every painted frame is saved to output/difforum_cache/"
+                                          "<name>/; a re-run skips frames already there. Empty = off."}),
             },
         }
 
@@ -130,18 +148,26 @@ class DifforumRestyle:
     def run(self, video, model, positive, negative, vae, style, denoise, steps, cfg, sampler_name,
             scheduler, cadence, long_edge, seed, direction=None, prompts=None, feedback=0.35,
             seed_mode="fixed", color_hold=0.5, follow_energy=True, flow_scale=0.5, control_net=None,
-            control_image=None, control_strength=0.6):
+            control_image=None, control_strength=0.6, engine=None, init_video=None, ranges="",
+            start_frame=0, end_frame=0, prev_frame=None, cache_name=""):
         from ..core.color import match_color
         from ..core.engine import resize_bhwc
+        from ..core.state import FrameCache, resolve_dir
         from .render import launch_warning, make_diffuser
 
         preset = RESTYLE_STYLES.get(style)
         if preset is None:
-            preset = dict(feedback=float(feedback), per_frame_seed=seed_mode == "per frame",
+            preset = dict(feedback=float(feedback), per_frame_seed=seed_mode in ("per frame", "increment"),
                           hold=float(color_hold), denoise_mul=1.0, noise=0.0)
         n = int(video.shape[0])
-        w, h = _size(int(video.shape[1]), int(video.shape[2]), int(long_edge))
+        mult = int(getattr(engine, "size_multiple", 8)) if engine is not None else 8
+        w, h = _size(int(video.shape[1]), int(video.shape[2]), int(long_edge), mult)
         src = resize_bhwc(video[..., :3].float(), w, h)
+        paint_src = src
+        if init_video is not None:
+            iv = resize_bhwc(init_video[..., :3].float(), w, h)
+            idx = [min(iv.shape[0] - 1, round(i * (iv.shape[0] - 1) / max(1, n - 1))) for i in range(n)]
+            paint_src = iv[idx]
 
         energy = None
         if direction is not None:
@@ -153,10 +179,18 @@ class DifforumRestyle:
         if prompts is not None:
             prompts = _Mapped(prompts, len(prompts), n)
 
+        rng = parse_ranges(ranges)
         base = float(denoise) * float(preset["denoise_mul"])
 
+        def opt(f, key, default):
+            for a, b, kv in rng:
+                if a <= f < b and key in kv:
+                    return kv[key]
+            return default
+
         def denoise_at(f):
-            d = base * (energy[f] / 0.5 if energy is not None else 1.0)
+            d = float(opt(f, "denoise", base))
+            d = d * (energy[f] / 0.5 if energy is not None else 1.0)
             return max(0.02, min(1.0, d))
 
         ctrl = None
@@ -166,11 +200,29 @@ class DifforumRestyle:
             if ctrl.shape[0] != n:
                 idx = [min(ctrl.shape[0] - 1, round(i * (ctrl.shape[0] - 1) / max(1, n - 1))) for i in range(n)]
                 ctrl = ctrl[idx]
-        diffuse = make_diffuser(model, vae, positive, negative, steps, cfg, sampler_name, scheduler,
-                                denoise_at, lambda _f: float(cfg), prompts, int(seed),
-                                "increment" if preset["per_frame_seed"] else "fixed",
-                                control_net=control_net, control_image=ctrl,
-                                control_strength=float(control_strength), step_scaling="by energy (fast)")
+
+        run_cfg = float(engine.fixed_cfg) if getattr(engine, "fixed_cfg", None) is not None else float(cfg)
+        if engine is not None:
+            eng = engine.build(dict(model=model, vae=vae, n=n, width=w, height=h))
+
+            def diffuse(img, f, per_frame):
+                d = denoise_at(f)
+                pos = prompts[f] if prompts is not None and len(prompts) else positive
+                sd = int(seed) + f if per_frame else int(seed)
+                st = max(1, math.ceil(int(steps) * d)) if 0.0 < d < 1.0 else int(steps)
+                return eng(img, f, d, pos, negative, sd, st, run_cfg, sampler_name, scheduler)
+        else:
+            fixed = make_diffuser(model, vae, positive, negative, steps, cfg, sampler_name, scheduler,
+                                  denoise_at, lambda _f: float(cfg), prompts, int(seed), "fixed",
+                                  control_net=control_net, control_image=ctrl,
+                                  control_strength=float(control_strength), step_scaling="by energy (fast)")
+            boil = make_diffuser(model, vae, positive, negative, steps, cfg, sampler_name, scheduler,
+                                 denoise_at, lambda _f: float(cfg), prompts, int(seed), "increment",
+                                 control_net=control_net, control_image=ctrl,
+                                 control_strength=float(control_strength), step_scaling="by energy (fast)")
+
+            def diffuse(img, f, per_frame):
+                return (boil if per_frame else fixed)(img, f)
         try:
             import cv2  # noqa: F401
 
@@ -179,44 +231,106 @@ class DifforumRestyle:
         except Exception:
             has_flow = False
 
-        fb, hold, noise = float(preset["feedback"]), float(preset["hold"]), float(preset["noise"])
-        cad = max(1, int(cadence))
+        cache = None
+        cache_dir = resolve_dir(cache_name)
+        if cache_dir:
+            cache = FrameCache(cache_dir, dict(
+                style=style, denoise=float(denoise), steps=int(steps), cfg=run_cfg, sampler=sampler_name,
+                scheduler=scheduler, cadence=int(cadence), size=[w, h], n=n, seed=int(seed),
+                feedback=preset["feedback"], hold=preset["hold"], ranges=ranges, flow=float(flow_scale),
+                engine=engine.describe() if engine is not None else "ksampler",
+                control=float(control_strength) if control_net is not None else 0.0,
+                frames=float(video[..., :3].float().mean()), init=init_video is not None))
+
+        first = max(0, min(n - 1, int(start_frame)))
+        last = n if int(end_frame) <= 0 else max(first + 1, min(n, int(end_frame)))
         gen = torch.Generator().manual_seed(int(seed))
-        pbar = progress_bar(n)
-        out, prev_out, prev_g, keys = [], None, None, 0
+        pbar = progress_bar(last - first)
+        out, prev_out, prev_g, keys, cached = [], None, None, 0, 0
+        if prev_frame is not None and first > 0:
+            prev_out = resize_bhwc(prev_frame[-1:, ..., :3].float(), w, h)
+            prev_g = _gray_u8(src[first - 1:first]) if has_flow else None
         t0 = time.perf_counter()
-        for f in range(n):
+        for f in range(first, last):
             check_interrupt()
             cur = src[f:f + 1]
             g = _gray_u8(cur) if has_flow else None
-            aligned = None
-            if prev_out is not None:
-                aligned = _warp_by_flow(prev_out, _flow_cur_to_prev(g, prev_g, float(flow_scale))) \
-                    if has_flow else prev_out
-            if f % cad == 0 or f == n - 1 or aligned is None:
-                init = cur if aligned is None or fb <= 0 else cur * (1.0 - fb) + aligned * fb
-                if noise > 0:
-                    init = (init + noise * torch.randn(init.shape, generator=gen)).clamp(0, 1)
-                img = diffuse(init, f)[:1, ..., :3].float().cpu()
-                img = resize_bhwc(img, w, h)
-                if hold > 0:
-                    img = match_color(img, cur, strength=hold)
-                keys += 1
+            if cache is not None and cache.has(f):
+                img = cache.load(f)
+                cached += 1
             else:
-                img = aligned
-            img = img.clamp(0, 1)
+                aligned = None
+                if prev_out is not None:
+                    aligned = _warp_by_flow(prev_out, _flow_cur_to_prev(g, prev_g, float(flow_scale))) \
+                        if has_flow else prev_out
+                fb = float(opt(f, "feedback", preset["feedback"]))
+                hold = float(opt(f, "hold", preset["hold"]))
+                cad = max(1, int(opt(f, "cadence", cadence)))
+                per_frame = str(opt(f, "seed", "per frame" if preset["per_frame_seed"] else "fixed")) \
+                    .startswith(("per", "incr", "boil"))
+                if (f - first) % cad == 0 or f == last - 1 or aligned is None:
+                    base_img = paint_src[f:f + 1]
+                    init = base_img if aligned is None or fb <= 0 else base_img * (1.0 - fb) + aligned * fb
+                    noise = float(preset["noise"])
+                    if noise > 0:
+                        init = (init + noise * torch.randn(init.shape, generator=gen)).clamp(0, 1)
+                    img = diffuse(init, f, per_frame)[:1, ..., :3].float().cpu()
+                    img = resize_bhwc(img, w, h)
+                    if hold > 0:
+                        img = match_color(img, cur, strength=hold)
+                    keys += 1
+                else:
+                    img = aligned
+                img = img.clamp(0, 1)
+                if cache is not None:
+                    cache.save(f, img)
             out.append(img)
             prev_out, prev_g = img, g
-            pbar.update_absolute(f + 1, n)
+            pbar.update_absolute(f - first + 1, last - first)
         dt = time.perf_counter() - t0
-        report = (f"restyle '{style}': {n} frames {w}x{h}, {keys} painted, feedback {fb:.2f}, "
-                  f"hold {hold:.2f}, {'per-frame' if preset['per_frame_seed'] else 'fixed'} seed; "
-                  f"{dt:.0f}s ({dt / max(1, n):.2f}s/frame)"
+        made = max(1, last - first - cached)
+        report = (f"restyle '{style}': frames {first}-{last - 1} of {n}, {w}x{h}, {keys} painted"
+                  f"{f', {cached} from cache' if cached else ''}, feedback {preset['feedback']:.2f}, "
+                  f"hold {preset['hold']:.2f}, {'per-frame' if preset['per_frame_seed'] else 'fixed'} seed, "
+                  f"engine {engine.describe() if engine is not None else 'ksampler'}; "
+                  f"{dt:.0f}s ({dt / made:.2f}s/frame)"
+                  + (f"\n  cache {cache.dir}" if cache is not None else "")
+                  + (f"\n  ranges: {len(rng)}" if rng else "")
                   + ("" if has_flow else "\n  ! OpenCV missing: feedback is not flow-aligned"))
         slow = launch_warning()
         if slow:
             report += f"\n  ! {slow}"
         return (torch.cat(out, dim=0), report)
+
+
+def parse_ranges(text: str) -> list[tuple[int, int, dict]]:
+    """'0-35: cadence 1 feedback 0.1 seed fixed' -> [(0, 36, {...})] (end inclusive)."""
+    out = []
+    for line in str(text or "").replace(";", "\n").splitlines():
+        line = line.strip()
+        if not line or ":" not in line:
+            continue
+        span, rest = line.split(":", 1)
+        span = span.strip().replace(" ", "")
+        try:
+            a, b = (span.split("-", 1) + [span])[:2] if "-" in span else (span, span)
+            a, b = int(a), int(b) + 1
+        except ValueError:
+            continue
+        toks = rest.replace("=", " ").replace(",", " ").split()
+        kv, i = {}, 0
+        while i < len(toks) - 1:
+            k, v = toks[i].lower(), toks[i + 1]
+            if k == "seed" and v.lower() == "per" and i + 2 < len(toks):
+                v = "per frame"
+                i += 1
+            try:
+                kv[k] = v if k == "seed" else float(v)
+            except ValueError:
+                pass
+            i += 2
+        out.append((a, b, kv))
+    return out
 
 
 # ---------------------------------------------------------------------------

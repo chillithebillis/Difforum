@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.1.0
+
+Restyle becomes model-agnostic: the feedback loop (flow, colour hold, cadence) stays, and an
+**engine** decides how a frame is repainted.
+
+### New
+- **Engines for Restyle** (`engine` input):
+  - **Engine · Fun Control (Z-Image / Qwen)**: Z-Image Turbo or Qwen Image 2.1 with the Fun
+    ControlNet Union (Load Model Patch) applied per frame, up to three control maps (depth + line + pose,
+    split strengths), start / end percent, optional source frame as the Fun inpaint guide.
+  - **Engine · P-H3-Image**: P-H3-Image (Pruna, MiniMax H3 based, 8-step distilled, no CFG). img2img by
+    starting the distilled sigma grid part-way on the encoded AV latent; Restyle `denoise` snaps to the
+    grid (~0.93 / 0.88 / 0.81 / 0.53). euler (calm) or er_sde (boil).
+  - The working size follows the engine's grid (8 / 16 / 32 px).
+- **Resume**: `cache_name` saves every painted frame to `output/difforum_cache/<name>/<settings hash>/`;
+  a re-run skips frames already made. A changed setting starts a fresh folder.
+- **Chunks**: `start_frame` / `end_frame` + `prev_frame` render a long piece as several jobs with the
+  feedback carried across the cut.
+- **Ranges** (hybrid cadence): per frame-range overrides of cadence, feedback, seed (fixed / per frame),
+  denoise and colour hold — e.g. `13-39: cadence 1 seed fixed` / `40-90: cadence 2 seed per frame`.
+- **init_video**: paint from another pass (e.g. a Blender beauty render) while `video` drives flow and colour.
+- **Manifest** node: writes `<prefix>.models.json` (checkpoints, diffusion models, LoRAs + strength,
+  ControlNets, model patches, VAE, text encoders, render settings, prompts, inputs) next to the outputs.
+- Templates **22 · Restyle with Z-Image Turbo + Fun ControlNet** and **23 · Restyle with P-H3-Image**.
+
+### Fixed
+- Setup custom aspect accepts pixel sizes (`1024:568`), not only ratios up to 100.
+- `seed_mode` accepts `fixed`, `per frame` and `increment` on both Restyle and Feedback Sampler.
+
 ## 1.0.0
 
 Difforum becomes a direction layer: a visual timeline drives any renderer.

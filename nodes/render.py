@@ -89,7 +89,7 @@ def make_diffuser(model, vae, positive, negative, steps, cfg, sampler_name, sche
             pos, neg = cn_apply(pos, neg, control_net, hint, float(control_strength),
                                 0.0, 1.0, vae=vae)
         latent = {"samples": vae.encode(img[..., :3])}
-        seed_f = int(seed) if seed_mode == "fixed" else int(seed) + f
+        seed_f = int(seed) if seed_mode == "fixed" else int(seed) + f  # increment / per frame
         n_steps = int(steps)
         if step_scaling.startswith("by energy") and 0.0 < denoise < 1.0:
             n_steps = max(1, math.ceil(n_steps * denoise))
@@ -196,7 +196,7 @@ _COMMON_OPTIONAL = {
     "step_scaling": (["by energy (fast)", "fixed"], {"default": "by energy (fast)",
                      "tooltip": "by energy: a frame at denoise 0.5 runs half the steps, like Deforum "
                                 "(about 2x faster at the same look). fixed: every frame runs all steps."}),
-    "seed_mode": (["fixed", "increment"], {"default": "fixed",
+    "seed_mode": (["fixed", "increment", "per frame"], {"default": "fixed",
                   "tooltip": "fixed = same noise every frame (calmer texture)."}),
     "start_frame": ("INT", {"default": 0, "min": 0, "max": 1000000,
                     "tooltip": "Feedback Sampler: render a chunk; init_image is the frame at start_frame."}),
