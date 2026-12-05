@@ -159,3 +159,17 @@ def test_truncate_grid_range_mode():
     assert len(truncate_grid(g, 0.45, "range")) - 1 == 2     # 0.6+0.171 -> 0.81
     assert len(truncate_grid(g, 0.9, "range")) - 1 == 5      # 0.942 -> 0.95
     assert len(truncate_grid(g, 1.0, "range")) - 1 >= 6
+
+
+def test_restyle_run_does_not_shadow_inputs():
+    """Regression: a local named `boil` once overwrote the `boil` input (float() on a function)."""
+    import ast
+    import pathlib
+    src = pathlib.Path(__file__).resolve().parents[1] / "nodes" / "finish.py"
+    tree = ast.parse(src.read_text())
+    cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "DifforumRestyle")
+    run = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == "run")
+    params = {a.arg for a in run.args.args + run.args.kwonlyargs} - {"self"}
+    assigned = {t.id for n in ast.walk(run) if isinstance(n, ast.Assign)
+                for t in n.targets if isinstance(t, ast.Name)}
+    assert "boil" not in assigned and "noise_mode" not in assigned and "flow_method" not in assigned, params & assigned

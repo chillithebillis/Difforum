@@ -238,13 +238,13 @@ class DifforumRestyle:
                                   control_net=control_net, control_image=ctrl,
                                   control_strength=float(control_strength), step_scaling="by energy (fast)",
                                   noise_at=noise_at)
-            boil = make_diffuser(model, vae, positive, negative, steps, cfg, sampler_name, scheduler,
-                                 denoise_at, lambda _f: float(cfg), prompts, int(seed), "increment",
-                                 control_net=control_net, control_image=ctrl,
-                                 control_strength=float(control_strength), step_scaling="by energy (fast)")
+            per_seed = make_diffuser(model, vae, positive, negative, steps, cfg, sampler_name, scheduler,
+                                     denoise_at, lambda _f: float(cfg), prompts, int(seed), "increment",
+                                     control_net=control_net, control_image=ctrl,
+                                     control_strength=float(control_strength), step_scaling="by energy (fast)")
 
             def diffuse(img, f, per_frame):
-                return (boil if per_frame else fixed)(img, f)
+                return (per_seed if per_frame else fixed)(img, f)
         try:
             import cv2  # noqa: F401
 
