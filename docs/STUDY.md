@@ -89,8 +89,6 @@ or Z-Image for larger frames, and always render a 2–3 s test first.
 
 Same timeline (canyon → waves → clouds → stars), same camera.
 
-![H3 layers](media/study_h3_layers.jpg)
-
 | Layer | GPU / 10 s | flicker | Reads as |
 |---|---|---|---|
 | H3 only (Director camera → guides) | 168 s | 1.7 | very fluid, ignores prompt travel |

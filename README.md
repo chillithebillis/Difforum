@@ -108,8 +108,6 @@ one variable at a time. Flicker is the motion-compensated frame difference
 | Video model or feedback? | H3 alone is smooth (1.7) but ignores prompt travel. **H3 + a light look pass** transforms and stays fluid (3.7–6.4) | the H3 recipe |
 | Seeds for stop-motion layers? | Each seed is a different take at the same stability (6.7–14) | per render, not per frame |
 
-![H3 layers](docs/media/study_h3_layers.jpg)
-
 ## Quick start
 
 1. Install from **ComfyUI Manager** (search "Difforum"), or:
@@ -134,7 +132,7 @@ one variable at a time. Flicker is the motion-compensated frame difference
 | 08 | `h3_first_last_frame` | **MiniMax H3 FL2VA**: first frame + the frame where your camera ends | MiniMax H3 fl2va |
 | 09 | `camera_to_ae_blender` | Camera out to After Effects / Blender, and back in | nothing |
 | 10 | `h3_multikeyframe_guides` | **MiniMax H3**: keyframes along your camera, anchored inside the generation | MiniMax H3 ref2va |
-| 11 | `h3_deforum_look` | **Deforum / AnimateDiff look with H3 motion**: a turbo feedback pass sets the look, H3 animates between its frames, Look Mix brings the texture back | turbo SDXL + H3 ref2va |
+| 11 | `h3_deforum_look` | **Deforum / AnimateDiff look with H3 motion**: Z-Image paints the first frame, a turbo feedback pass sets the look, H3 animates between its frames, Look Mix brings the texture back | Z-Image + turbo SDXL + H3 ref2va |
 | 12 | `long_shot_keys` | **A 30 s long shot** with five scenes, three image keys and a previz, for installations | a turbo model + 3 images |
 | 13 | `restyle_any_video` | **Restyle a clip you already have** (H3, LTX, live action) into the Deforum / AnimateDiff / Disco look, then 2K | a turbo model + a video |
 | 14 | `animatediff_on_video` | **AnimateDiff vid2vid**: SD 1.5 + AnimateDiff-Evolved + depth / canny ControlNets on any clip, then 2K | AnimateDiff-Evolved, Advanced-ControlNet, an SD 1.5 checkpoint, a motion module, SD 1.5 ControlNets |

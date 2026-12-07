@@ -2,6 +2,14 @@
 
 ## 1.2.0 (in progress, branch `v1.2-flow`)
 
+### From the December study (docs/STUDY.md)
+- Image-model restyle templates (13, 22-25) ship with **cadence 3 + `tween flow`**: in the study it gave
+  flicker 7.1 at 0.52 s/frame, against 11.0 at 1.07 s/frame painting every frame.
+- Template 11 paints its **first frame with Z-Image Turbo** instead of a Load Image placeholder; the look
+  pass uses `euler` instead of `euler_ancestral` (less per-frame noise in the guides).
+- Feedback Sampler warns before the render (console and report) when a few-step model runs above
+  ~832 px: SDXL Turbo / LCM collapse into repeating patterns in a feedback loop at that size.
+
 Temporal quality for Restyle: the previous frame is only carried where the motion can be trusted,
 and the sampling noise can travel with the picture.
 

@@ -1058,6 +1058,8 @@ def wf_h3_guides():
 def wf_h3_deforum():
     g = Graph("11 · Deforum / AnimateDiff look on MiniMax H3")
     control(g, "## Deforum / AnimateDiff / Disco look, H3 motion\n\nThree stages, each on a switch:\n\n"
+            "0. **First frame** - Z-Image Turbo paints the opening image from text (swap in a Load Image to "
+            "start from your own picture).\n"
             "1. **Look pass** - a turbo **Feedback Sampler** renders the shot the Deforum way; its frames "
             "guide H3 (**H3 Guides**, one per second), so the morphs and dissolves happen in H3.\n"
             "2. **Restyle** (off by default, the slow stage) - the same image model re-paints every H3 frame "
@@ -1074,7 +1076,36 @@ def wf_h3_deforum():
         {"start": 62, "move": "spiral", "speed": 1.2, "intensity": 1.0, "ease": "ease_in"},
     ])
     s, img, d = direction_block(g, 124, target="MiniMax H3", long_edge=640, camera_mode="2d",
-                                look="deforum_morph", timeline=tl)
+                                look="deforum_morph", timeline=tl, image_title=None)
+    with g.block(B_FIRST, C_MODELS, col=2, row=1):
+        # Z-Image Turbo paints the opening frame: far more detail than an SDXL Turbo frame at
+        # this size, and everything after it (look pass, H3 anchor) inherits that detail.
+        zu = g.add("UNETLoader", size=(360, 90), unet_name="z_image_turbo_int8_convrot.safetensors",
+                   weight_dtype="default")
+        zs = g.add("ModelSamplingAuraFlow", size=(300, 80), shift=3.0)
+        g.link(zu, "MODEL", zs, "model")
+        zc = g.add("CLIPLoader", size=(360, 110), clip_name="qwen_3_4b_fp8_mixed.safetensors",
+                   type="lumina2", device="default")
+        zv = g.add("VAELoader", size=(300, 80), vae_name="ae.safetensors")
+        zp = g.add("CLIPTextEncode", size=(380, 160), title="First frame (positive)",
+                   text="misty ancient forest at dawn, volumetric light. Cinematic 35mm film photograph, "
+                        "rich natural texture, soft directional light, high detail.")
+        g.link(zc, "CLIP", zp, "clip")
+        zn = g.add("ConditioningZeroOut", size=(260, 60))
+        g.link(zp, "CONDITIONING", zn, "conditioning")
+        zl = g.add("EmptyLatentImage", size=(260, 110), width=384, height=640, batch_size=1)
+        g.link(s, "width", zl, "width")
+        g.link(s, "height", zl, "height")
+        zk = g.add("KSampler", size=(300, 260), title="First frame (Z-Image)", seed=7, steps=8, cfg=1.0,
+                   sampler_name="res_multistep", scheduler="simple", denoise=1.0)
+        g.link(zs, "MODEL", zk, "model")
+        g.link(zp, "CONDITIONING", zk, "positive")
+        g.link(zn, "CONDITIONING", zk, "negative")
+        g.link(zl, "LATENT", zk, "latent_image")
+        zd = g.add("VAEDecode", size=(200, 60))
+        g.link(zk, "LATENT", zd, "samples")
+        g.link(zv, "VAE", zd, "vae")
+    img = zd
     previz(g, d, init=(img, "IMAGE"))
     with g.block(B_MODELS, C_MODELS, col=0, row=1):
         ck, pos, neg = sd_models(g, ckpt="sd_xl_turbo_1.0_fp16.safetensors", title="Look model (SDXL-Turbo / DMD2)",
@@ -1084,7 +1115,7 @@ def wf_h3_deforum():
         un, cl, vv, va = h3_loaders(g, "minimax_h3_ref2va_pruned_int8_convrot.safetensors")
     with g.block(B_LOOKPASS, C_STYLE, col=3):
         fb = g.add("Difforum_FeedbackSampler", size=(360, 460), steps=4, cfg=1.0,
-                   sampler_name="euler_ancestral", scheduler="sgm_uniform", cadence=2,
+                   sampler_name="euler", scheduler="sgm_uniform", cadence=2,
                    title="Feedback Sampler (look pass)")
         for a_, b_ in (("MODEL", "model"), ("VAE", "vae")):
             g.link(ck, a_, fb, b_)
@@ -1144,7 +1175,7 @@ def wf_restyle_video():
         g.link(cn, "CONTROL_NET", cu, "control_net")
     with g.block(B_RESTYLE, C_STYLE, col=2):
         rs = g.add("Difforum_Restyle", size=(360, 600), style="deforum morph", denoise=0.65, steps=6, cfg=1.5,
-                   sampler_name="euler_ancestral", scheduler="sgm_uniform", cadence=1, long_edge=1024,
+                   sampler_name="euler_ancestral", scheduler="sgm_uniform", cadence=3, tween="flow", long_edge=1024,
                    control_strength=0.6)
         g.link(gc, "images", rs, "video")
         g.link(cu, "CONTROL_NET", rs, "control_net")
@@ -1880,7 +1911,7 @@ def wf_restyle_zimage():
         g.link(dmap[0], dmap[1], en, "control_1")
         g.link(lmap[0], lmap[1], en, "control_2")
         rs = g.add("Difforum_Restyle", size=(360, 640), style="animatediff boil", denoise=0.8, steps=8, cfg=1.0,
-                   sampler_name="res_multistep", scheduler="simple", cadence=1, long_edge=1024,
+                   sampler_name="res_multistep", scheduler="simple", cadence=3, tween="flow", long_edge=1024,
                    cache_name="zimage_restyle")
         g.link(gc, "images", rs, "video")
         g.link(ms, "MODEL", rs, "model")
@@ -1929,7 +1960,7 @@ def wf_restyle_ph3():
         en = g.add("Difforum_EnginePH3", size=(360, 160), sampler_name="euler", snap="nearest")
         g.link(pc, "positive", en, "positive")
         rs = g.add("Difforum_Restyle", size=(360, 640), style="animatediff boil", denoise=0.88, steps=8, cfg=1.0,
-                   sampler_name="euler", scheduler="simple", cadence=1, long_edge=1024,
+                   sampler_name="euler", scheduler="simple", cadence=3, tween="flow", long_edge=1024,
                    cache_name="ph3_restyle")
         g.link(gc, "images", rs, "video")
         g.link(sh, "MODEL", rs, "model")
@@ -1974,7 +2005,7 @@ def wf_restyle_flux1_lora():
         g.link(cn, "CONTROL_NET", cu, "control_net")
     with g.block(B_RESTYLE, C_STYLE, col=3):
         rs = g.add("Difforum_Restyle", size=(360, 640), style="animatediff boil", denoise=0.75, steps=16, cfg=1.0,
-                   sampler_name="euler", scheduler="simple", cadence=1, long_edge=1024, control_strength=0.5,
+                   sampler_name="euler", scheduler="simple", cadence=3, tween="flow", long_edge=1024, control_strength=0.5,
                    cache_name="flux1_restyle")
         g.link(gc, "images", rs, "video")
         g.link(lo, "MODEL", rs, "model")
@@ -2016,7 +2047,7 @@ def wf_restyle_flux2_klein():
         g.link(pos, "CONDITIONING", neg, "conditioning")
     with g.block(B_RESTYLE, C_STYLE, col=3):
         rs = g.add("Difforum_Restyle", size=(360, 640), style="animatediff boil", denoise=0.6, steps=4, cfg=1.0,
-                   sampler_name="euler", scheduler="simple", cadence=1, long_edge=1024, cache_name="klein_restyle")
+                   sampler_name="euler", scheduler="simple", cadence=3, tween="flow", long_edge=1024, cache_name="klein_restyle")
         g.link(gc, "images", rs, "video")
         g.link(un, "MODEL", rs, "model")
         g.link(va, "VAE", rs, "vae")

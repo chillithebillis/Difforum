@@ -157,6 +157,17 @@ def resident_models():
             mm.DISABLE_SMART_MEMORY = was
 
 
+def few_step_size_warning(width: int, height: int, steps: int) -> str:
+    """Few-step turbo models (SDXL Turbo, LCM) are trained around 512 px. In a feedback loop a
+    frame above ~832 px degenerates into repeating patterns within a second, and the error
+    compounds for the rest of the shot. Warn before the render, not after it."""
+    if int(steps) <= 8 and max(int(width), int(height)) > 832:
+        return (f"{int(width)}x{int(height)} with {int(steps)} steps: if this is SDXL Turbo or LCM, "
+                "keep the long edge at 768 or below (or use SDXL + DMD2 / Z-Image for larger frames) "
+                "and render a 2-3 s test first")
+    return ""
+
+
 def launch_warning() -> str:
     """Launch flags that make per-frame sampling slow (model re-staged every frame)."""
     try:
@@ -334,6 +345,9 @@ class DifforumFeedbackSampler:
                                 kw["seed_mode"], control_net, ctrl, control_strength,
                                 step_scaling=str(kw["step_scaling"]))
         slow = launch_warning()
+        size_warn = few_step_size_warning(w, h, steps)
+        if size_warn:
+            print(f"[Difforum] ! {size_warn}")
 
         cfg_e = EngineConfig(
             width=w, height=h, border=kw["border"], symmetry=kw["symmetry"],
@@ -365,6 +379,8 @@ class DifforumFeedbackSampler:
                    f"cadence {int(cadence)}, steps {kw['step_scaling'].split(' (')[0]})")
         if slow:
             report += f"\n  ! {slow}"
+        if size_warn:
+            report += f"\n  ! {size_warn}"
         if direction is not None and direction.direction.warnings:
             report += "\n" + "\n".join(f"  ! {x}" for x in direction.direction.warnings)
         return (out, depth_out, report)
