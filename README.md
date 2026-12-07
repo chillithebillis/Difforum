@@ -93,11 +93,13 @@ No camera expressions to write. They are still there if you want them.
 
 ## Field notes (December 2026)
 
-A night of measured tests on one GPU (RTX PRO 6000), same footage and timelines,
-one variable at a time. Flicker is the motion-compensated frame difference
-(0–255, lower is steadier). Full notes and every clip: **[docs/STUDY.md](docs/STUDY.md)**.
+One night of tests, one change at a time. *Flicker* is how much each frame jumps
+against the one before it once motion is followed: lower is steadier, under ~8 looks fluid.
+The animated comparisons and plain-language notes are in **[docs/STUDY.md](docs/STUDY.md)**.
 
-![Cadence study](docs/media/study_cadence.jpg)
+![Source, Z-Image restyle, Z-Image with prompt travel](docs/media/study_modern_deforum.webp)
+
+<sub>Deforum's loop (feedback, cadence, prompt travel, a directed camera) on today's models. Left: stock footage. Middle: Z-Image restyle. Right: the prompt travels while the clip plays.</sub>
 
 | Question | Result | Use it as |
 |---|---|---|

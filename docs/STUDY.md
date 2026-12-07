@@ -1,125 +1,125 @@
-# Field notes — December 2026
+# Field notes
 
-One night of tests on Comfy Cloud (RTX PRO 6000, 96 GB), Difforum 1.2.
-Three stock clips (a kitchen, a swing, a swimmer; 10 s, 12 fps) and a handful
-of Director timelines. One variable changes per comparison.
+What we learned from one night of tests (December 2026, Difforum 1.2 on Comfy Cloud).
+Each comparison changes one thing and keeps the rest. All clips loop.
 
-**Metrics**
-- **flicker**: mean difference between a frame and the previous frame warped along
-  the optical flow (0–255). Under ~8 reads as fluid, over ~15 as shaking.
-- **s/frame**: GPU seconds per output frame.
+**How to read the numbers.** *Flicker* measures how much each frame jumps compared with
+the one before it, after following the motion: under ~8 looks fluid, over ~15 looks shaky.
+*s/frame* is GPU time per frame.
 
-## 1. Engines for realism
+---
 
-| Engine | s/frame | flicker | Notes |
-|---|---|---|---|
-| Z-Image Turbo + Fun ControlNet, fixed seed | ~0.9 | 7–13 | most faithful to the source, steadiest |
-| Z-Image, new seed per frame | ~0.9 | 20–33 | the "boil" |
-| Flux.2 Klein 4B, no ControlNet | ~0.25 | 13–19 | 3.5× faster, drifts from the source |
-| Flux.1 dev + style LoRA, cadence 2 | ~1.0–1.2 | — | the strongest styles (ink, retro anime, glass) |
+## The idea: Deforum's loop, today's models
 
-Stability comes from **a fixed seed and feedback ≈ 0.5**, not from the engine.
+![Source, Z-Image restyle, Z-Image with prompt travel](media/study_modern_deforum.webp)
 
-![Flux.1 LoRA looks on the same footage](media/study_looks.jpg)
+Deforum made its look from a simple loop: take the last frame, move it with the camera,
+repaint it a little, repeat, while the prompt travels from scene to scene. Difforum keeps
+that loop (feedback, cadence, prompt travel, a directed camera) and runs it on current
+models: **Z-Image** for realism, **Flux** for strong styles, **MiniMax H3** for motion.
 
-## 2. Seeds as takes
+Here the same stock clips go through Z-Image. In the middle, the picture is new but the
+motion is the source's. On the right, the prompt changes as the clip plays: the kitchen
+turns into blood oranges by candlelight, the swing goes from a baobab to a field of
+sunflowers. Of every engine we tried, Z-Image stayed closest to the source and steadiest.
 
-The same shot rendered with seeds 21 and 42 gives different images at the
-same stability (flicker 6.7–14). Change the seed per render, never per frame,
-and layer the takes for a stop-motion feel.
+What still needs work: the scene change is a hard cut on a single frame, and when the
+source has no person (the swing) the one the model invents barely moves.
 
-## 3. Cadence
+## 1. Keep the seed, lose the boil
 
-![Cadence study](media/study_cadence.jpg)
+![Same seed vs new seed](media/study_seed.webp)
 
-Kitchen clip, Z-Image, fixed seed.
+A new seed on every frame makes the picture boil. The same seed, with the previous frame
+fed back in (feedback 0.5), keeps it steady (flicker 7–13 against 20–33).
 
-| Setting | s/frame | flicker |
+**Use:** a fixed seed. For a different take, change the seed per render, never per frame.
+
+## 2. Paint one frame in three
+
+![Cadence](media/study_cadence.webp)
+
+Painting every frame is the slowest option and the shakiest. Painting one frame in three
+and letting optical flow move the picture between them is **twice as fast and smoother**.
+`hold` keeps the painted frame still until the next one: a stepped look, on purpose.
+
+| | s/frame | flicker |
 |---|---|---|
-| cadence 1 (every frame) | 1.07 | 11.0 |
-| cadence 2 · flow | 0.67 | 8.4 |
-| cadence 2 · hold | 0.67 | 10.8 |
-| cadence 2 · crossfade | 0.67 | 9.8 |
-| **cadence 3 · flow** | **0.52** | **7.1** |
-| cadence 3 · hold | 0.52 | 10.4 |
-| cadence 3 · crossfade | 0.52 | 9.0 |
+| every frame | 1.07 | 11.0 |
+| 1 in 3, hold | 0.52 | 10.4 |
+| **1 in 3, flow** | **0.52** | **7.1** |
 
-`flow` builds each in-between from both painted keys along the optical flow,
-so the old "mask error" on occlusions is gone. `hold` is stepped on purpose.
+**Use:** `cadence 3` + `tween flow`. It is the default in the Restyle templates.
 
-## 4. Control Maps
+## 3. Styles that hold
 
-Clean maps (clip-wide depth, flow smoothing, soft XDoG line) vs raw per-frame
-depth + edges: flicker 7.0 vs 7.2 (swing), 11.0 vs 11.3 (kitchen). No
-measurable difference; the maps are worth it for the mask and the softer line,
-not for stability.
+![Flux.1 LoRA looks](media/study_looks.webp)
 
-## 5. Abstract control maps
+A style LoRA on Flux.1 gives the strongest looks (ink, retro anime, glass) and stays stable
+on real footage. Z-Image Turbo is the most faithful to the source; Flux.2 Klein is 3.5×
+faster but drifts from it.
 
-Procedural loops as structure (QR-Monster logic).
+**Use:** Flux.1 + LoRA for a strong style, Z-Image for realism.
 
-- 30 s loops shown for 10 s moved too little and read as stuck.
-- 5 s eased loops (hold, then surge) carry 1.5–5× more change per second.
-- Sending the map through a depth estimator first erased its shapes; feed the
-  map **straight** into the ControlNet.
-- Even then only the grid pattern was clearly followed. **Open question.** Next
-  test: the map as the init image of a high-denoise P-H3 restyle.
+## 4. Deforum flights: calm settings glide
 
-## 6. Deforum feedback flights
+![Feedback flights, before and after](media/study_feedback.webp)
 
-SDXL Turbo, 432×768, 24 fps, 12 s.
+The first flights jittered: they painted every other frame, used a noisy sampler and pushed
+the energy high. Painting every frame with `euler` and energy 0.32–0.45 **halves the flicker**.
 
-| Flight | v1 | v2 |
-|---|---|---|
-| Tide (disco_diffusion) | 10.0 | 5.1 |
-| Archive (hand_drawn) | 9.7 | 6.8 |
-| Garden (deforum_morph) | 15.2 | 7.1 |
+**Use:** SDXL Turbo, cadence 1, `euler`, energy 0.3–0.45.
 
-![Feedback flights v1 vs v2](media/study_feedback_v1_v2.jpg)
+## 5. Never run a Turbo model above 768 px
 
-v1: cadence 2, euler ancestral, high energy. v2: cadence 1, euler, energy
-0.32–0.45. The `look` also matters: `disco_diffusion` adds 0.12 energy and
-loosens colour.
+![SDXL Turbo breaking at 1024 px](media/study_turbo_fail.webp)
 
-**Turbo models break above ~768 px.** At 1024×576 SDXL Turbo collapsed into a
-circuit-board pattern within one second, on two 60 s renders. Use SDXL + DMD2
-or Z-Image for larger frames, and always render a 2–3 s test first.
+At 1024×576, SDXL Turbo collapsed into a repeating pattern in the first second and stayed
+there for the whole minute. Turbo models are made for small frames.
 
-## 7. MiniMax H3 as the motion engine
+**Use:** Turbo up to 768 px; SDXL + DMD2 or Z-Image for bigger frames. Always render a
+2–3 s test before the full clip. The Feedback Sampler now warns about this.
 
-Same timeline (canyon → waves → clouds → stars), same camera.
+## 6. MiniMax H3 as the motion engine
 
-| Layer | GPU / 10 s | flicker | Reads as |
-|---|---|---|---|
-| H3 only (Director camera → guides) | 168 s | 1.7 | very fluid, ignores prompt travel |
-| **H3 + light look pass** (1 guide per second) | 128 s | 6.4 | transforms *and* stays fluid |
-| + Restyle `disco flicker` + flicker cuts | 265 s | 34.2 | Deforum shimmer, on purpose |
+![H3 alone vs H3 with a look pass](media/study_h3.webp)
 
-Four more stories with the light look pass (moth, salt flat, candles,
-dandelion): flicker 3.7–5.7. Weak points found: the SDXL Turbo first frame is
-low in detail (use Z-Image), and a Turbo look pass pulls everything towards
-flat pop graphics.
+H3 alone is the smoothest of everything we tested (flicker 1.7), but it ignores the
+prompt changes: the canyon stays a canyon. Give it a light Difforum look pass (one frame
+per second as guides) and it **transforms and stays fluid** (flicker 3.7–6.4).
 
-## 8. Camera out to Blender
+**Use:** template 11. Z-Image paints the first frame, a light look pass sets the style,
+H3 animates in between.
 
-The Director's 3D camera loads in Blender at 24 fps with one key per frame.
-The test found three moves wrong: `orbit` yawed in place instead of circling the
-subject, `crane_up` went down and looked up, `dolly_zoom` pushed in *and* narrowed
-the lens. Checking the rest showed `tilt_up`/`tilt_down` and `rise` were also
-inverted. Fixed in 1.2: in 3d the Director turns orbits and cranes around the subject
-(the point at the reference depth), and the dolly zoom widens the lens by exactly the
-change in distance, so the subject keeps its size. The same track drives the render,
-the previz and the AE / Blender exports, and `tests/test_camera_pivot.py` checks it.
+## 7. Abstract maps as structure
+
+![Procedural map and result](media/study_maps.webp)
+
+A moving pattern can steer the picture, QR-Monster style. Short, eased loops (5 s) work
+better than slow 30 s ones. Feed the map **straight** into the ControlNet: sending it
+through a depth estimator first erased its shapes. So far only the grid is clearly
+followed; this one is still open.
+
+## 8. Camera out to After Effects and Blender
+
+The Director's 3D camera loads in Blender at 24 fps, one key per frame. The test caught
+moves going the wrong way (orbit turned in place, crane sank, dolly zoom narrowed the
+lens, tilt and rise were flipped). All fixed in 1.2: orbits and cranes now turn around the
+subject, and the dolly zoom keeps it the same size.
+
+---
 
 ## Recipes
 
-- **Realistic restyle:** Z-Image Turbo + Fun ControlNet, fixed seed, feedback 0.5, colour hold 0.7, cadence 3 + flow.
-- **Strong style:** Flux.1 + LoRA, cadence 2–3 + flow.
-- **Deforum flight:** SDXL Turbo up to 768 px, cadence 1, euler, energy 0.3–0.45, look `cinematic`, `hand_drawn` or `deforum_morph`.
-- **Fluid transformation:** first frame from Z-Image → light look pass → MiniMax H3 (template 11).
+| You want | Use |
+|---|---|
+| Restyle real footage, realistic | Z-Image Turbo + Fun ControlNet, fixed seed, feedback 0.5, cadence 3 + flow |
+| A strong style | Flux.1 + LoRA, cadence 3 + flow |
+| A classic Deforum flight | SDXL Turbo ≤ 768 px, cadence 1, `euler`, energy 0.3–0.45 |
+| Fluid transformation | Template 11: Z-Image first frame → light look pass → MiniMax H3 |
 
-## Working rules
+## Three rules
 
-1. One question and one variable per test.
-2. Render 2–3 s with the final settings and look at the frames before the full clip.
-3. After switching a cloud deployment version, reload the page and validate one job.
+1. Change one thing per test.
+2. Render 2–3 seconds with the final settings before the full clip.
+3. After changing a cloud deployment, reload the page and run one test job.
