@@ -104,6 +104,27 @@ suite. After Effects rotations use X/Y/Z Rotation composed as Rz·Ry·Rx. If a
 move looks mirrored in your AE version, check that the camera has no Orientation
 values.
 
+### Build the space in Blender, paint it in Difforum (template 28)
+
+When the shot needs a real space and an exact camera (a tunnel, a labyrinth, an impossible
+crane), build it in Blender and let Difforum paint over it:
+
+1. `tools/blender/difforum_guide_scene.py` builds an example: a tunnel that opens into a
+   labyrinth, a camera that flies the tunnel and cranes up 45 m to the zenith while rolling,
+   and a light line that runs along the tunnel and then writes words over the maze
+   (`DIFFORUM_WORDS="LATENT|PROCESS"`). Swap the words, the maze seed or the camera keys.
+2. Rendered headless it writes three guides per frame: **clay** (grey render, the restyle
+   source), **mist** (exact distance) and **line** (mask of the line and the words). Turn
+   mist into a disparity depth map (near = white, one range per frame smoothed over time,
+   sky black) and encode the three as `clay / depth / line .mp4`.
+3. Template **28** loads them: depth and line go to the Z-Image Fun ControlNet, clay is the
+   image the restyle starts from, and the Director carries only the prompt travel and energy.
+   The structure comes from Blender, so it holds frame to frame; the prompt changes the world.
+4. The scene also writes `*_difforum_camera.json`. **Camera Import** brings the same move into
+   Previz or the H3 guides, and `python tools/camera_convert.py file.json` turns it into an
+   After Effects script: a 3D camera for adding type, lines and elements in AE, rendered as
+   more guides.
+
 ## Looks
 
 The Director's `look` is one aesthetic choice for every renderer. On the

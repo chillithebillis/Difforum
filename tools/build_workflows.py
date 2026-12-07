@@ -694,6 +694,93 @@ def wf_feedback_modern(kind):
     return g
 
 
+def wf_restyle_blender_guide():
+    """Blender (or After Effects) scene -> exact guides -> Z-Image restyle with prompt travel."""
+    g = Graph("28 · Restyle a Blender guide scene (exact depth + line, prompt travel)")
+    control(g, "## Direct in Blender, paint with Difforum\n\nModel the space and fly the camera in Blender "
+            "(tools/blender/difforum_guide_scene.py builds a tunnel that opens into a labyrinth, an "
+            "impossible crane and a light line that writes words). Render three guide videos and load them "
+            "here:\n\n"
+            "- **clay.mp4**: the grey render, used as the image the restyle starts from.\n"
+            "- **depth.mp4**: Blender's mist pass, exact depth (no estimation, no flicker).\n"
+            "- **line.mp4**: the line / word mask, so the writing holds its shape in every frame.\n\n"
+            "The **Director** only carries the prompt travel (scenes) and the energy: the camera is already "
+            "in the guides. Camera Import can still bring the same move into Previz or H3.\n\n"
+            "- Z-Image Turbo + Fun ControlNet Union: depth 0.7 + line 0.35.\n"
+            "- Restyle: denoise 0.85 (the guides hold the structure), cadence 3 + flow, seed fixed.\n"
+            "- Test 2-3 s first (Restyle start / end).", size=(500, 420))
+    tl = json.dumps(parse_timeline({
+        "version": 2,
+        "scenes": [
+            {"start": 0, "mood": "calm",
+             "prompt": "an ancient stone aqueduct tunnel lit by a thin thread of golden light running along "
+                       "the floor, wet stone, moss, cinematic 35mm"},
+            {"start": 140, "mood": "build",
+             "prompt": "a sunlit hedge labyrinth, tall clipped walls of dark green leaves, warm afternoon "
+                       "light, cinematic 35mm"},
+            {"start": 178, "mood": "climax",
+             "prompt": "aerial view of a vast hedge labyrinth at golden hour, glowing golden calligraphy "
+                       "written in light across the maze"},
+            {"start": 214, "mood": "resolve",
+             "prompt": "top-down view of a hedge labyrinth at dusk, a single glowing golden word made of light "
+                       "floating above the maze"},
+        ],
+        "camera": [{"start": 0, "move": "still", "speed": 0.5, "intensity": 0.5, "ease": "linear"}],
+        "keys": [{"start": 140, "label": "tunnel exit"}, {"start": 178, "label": "first word"},
+                 {"start": 214, "label": "second word"}],
+        "energy": [[0, 0.8], [140, 0.85], [240, 0.85]],
+    }))
+    with g.block("1 · Guides from Blender", C_DIRECT, col=1):
+        srcs = {}
+        for name, f in (("clay", "difforum_guide_clay.mp4"), ("depth", "difforum_guide_depth.mp4"),
+                        ("line", "difforum_guide_line.mp4")):
+            lv = g.add("LoadVideo", size=(360, 420), title=f"Guide · {name}", file=f, upload="image")
+            gc = g.add("GetVideoComponents", size=(260, 120))
+            g.link(lv, "VIDEO", gc, "video")
+            srcs[name] = gc
+        s = g.add("Difforum_Setup", size=(320, 300), duration=10.0, long_edge=1024)
+        d = g.add("Difforum_Director", size=(800, 880), camera_mode="2d", timeline=tl, look="cinematic")
+        g.link(s, "params", d, "params")
+    with g.block(B_MODELS, C_MODELS, col=0, row=1):
+        un = g.add("UNETLoader", size=(360, 90), unet_name="z_image_turbo_int8_convrot.safetensors",
+                   weight_dtype="default")
+        ms = g.add("ModelSamplingAuraFlow", size=(300, 80), shift=3.0)
+        g.link(un, "MODEL", ms, "model")
+        cl = g.add("CLIPLoader", size=(360, 110), clip_name="qwen_3_4b_fp8_mixed.safetensors", type="lumina2",
+                   device="default")
+        va = g.add("VAELoader", size=(300, 80), vae_name="ae.safetensors")
+        g.link(cl, "CLIP", d, "clip")
+        pos = g.add("CLIPTextEncode", size=(380, 140), title="Look / style (positive)",
+                    text="cinematic 35mm film photograph, rich natural texture, soft directional light")
+        g.link(cl, "CLIP", pos, "clip")
+        neg = g.add("ConditioningZeroOut", size=(260, 60))
+        g.link(pos, "CONDITIONING", neg, "conditioning")
+        mp = g.add("ModelPatchLoader", size=(420, 80),
+                   name="Z-Image-Turbo-Fun-Controlnet-Union-2.1-2601-8steps.safetensors")
+    with g.block(B_RESTYLE, C_STYLE, col=3):
+        en = g.add("Difforum_EngineFunControl", size=(360, 260), strength_1=0.7, strength_2=0.35,
+                   start_percent=0.0, end_percent=0.7, source_as_inpaint=False)
+        g.link(mp, "MODEL_PATCH", en, "model_patch")
+        g.link(srcs["depth"], "images", en, "control_1")
+        g.link(srcs["line"], "images", en, "control_2")
+        rs = g.add("Difforum_Restyle", size=(360, 640), style="clean restyle", denoise=0.85, steps=8, cfg=1.0,
+                   sampler_name="res_multistep", scheduler="simple", cadence=3, tween="flow", long_edge=1024,
+                   cache_name="blender_guide")
+        g.link(srcs["clay"], "images", rs, "video")
+        g.link(ms, "MODEL", rs, "model")
+        g.link(va, "VAE", rs, "vae")
+        g.link(pos, "CONDITIONING", rs, "positive")
+        g.link(neg, "CONDITIONING", rs, "negative")
+        g.link(en, "engine", rs, "engine")
+        g.link(d, "direction", rs, "direction")
+        rp = g.add("PreviewAny", size=(300, 160), title="Restyle report")
+        g.link(rs, "report", rp, "source")
+    up = upscale(g, (rs, "frames"), col=3)
+    output(g, up, col=4, prefix="video/difforum_blender_guide", fps_src=(srcs["clay"], "fps"))
+    _manifest(g, (rs, "frames"), "video/difforum_blender_guide")
+    return g
+
+
 def wf_feedback_2d():
     g, *_ = wf_feedback(readme=FEEDBACK_README)
     return g
@@ -2193,6 +2280,7 @@ WORKFLOWS = {
     "25_restyle_flux2_klein.json": wf_restyle_flux2_klein,
     "26_feedback_zimage.json": lambda: wf_feedback_modern("zimage"),
     "27_feedback_flux1_lora.json": lambda: wf_feedback_modern("flux"),
+    "28_restyle_blender_guide.json": wf_restyle_blender_guide,
 }
 
 

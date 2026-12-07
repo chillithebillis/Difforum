@@ -75,9 +75,10 @@ hand_drawn…) and it carries across every renderer.
 | H3 to follow my camera | **10** h3_multikeyframe_guides · **08** first/last frame | MiniMax H3 |
 | A long shot for an installation | **12** long_shot_keys · **06** seamless_loop | a turbo model |
 | Camera moves to music | **04** audio_reactive | an audio file |
+| Build the space and the camera in Blender, then paint it | **28** restyle_blender_guide | Blender + Z-Image |
 | Camera to After Effects / Blender | **09** camera_to_ae_blender | nothing |
 
-All 27, with what each one needs: **[docs/TEMPLATES.md](docs/TEMPLATES.md)**.
+All 28, with what each one needs: **[docs/TEMPLATES.md](docs/TEMPLATES.md)**.
 
 ## What we learned
 
@@ -106,7 +107,7 @@ These parts work, but not well enough yet:
 | | |
 |---|---|
 | [Field notes](docs/STUDY.md) | What we measured, with animated comparisons |
-| [Templates](docs/TEMPLATES.md) | All 27 templates and how they are laid out |
+| [Templates](docs/TEMPLATES.md) | All 28 templates and how they are laid out |
 | [Features](docs/FEATURES.md) | Looks, Restyle, keys, pictures, scripts, the Deforum engine, the node list |
 | [Recipes](docs/EXAMPLES.md) | Ten short projects with shot scripts |
 | [Bridges](docs/BRIDGES.md) | MiniMax H3, LTX-2, depth, After Effects, Blender |
