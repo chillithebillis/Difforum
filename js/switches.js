@@ -12,25 +12,25 @@ import { app } from "../../scripts/app.js";
 
 const NODE_ID = "Difforum_Switches";
 const CSS = `
-.dfs { font: 12px/1.3 system-ui, sans-serif; color: #ddd; display: flex; flex-direction: column; gap: 4px;
+.dfs { font: 12px/1.3 system-ui, sans-serif; color: #e9e1d3; display: flex; flex-direction: column; gap: 4px;
        padding: 6px; box-sizing: border-box; height: 100%; overflow: auto; }
 .dfs-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px;
-           background: #1e1e1e; cursor: pointer; user-select: none; }
-.dfs-row:hover { background: #262626; }
+           background: #1d1915; cursor: pointer; user-select: none; }
+.dfs-row:hover { background: #26201a; }
 .dfs-row.locked { cursor: default; }
-.dfs-sw { width: 30px; height: 16px; border-radius: 9px; background: #3a3a3a; position: relative; flex: none; }
+.dfs-sw { width: 30px; height: 16px; border-radius: 9px; background: #3a3129; position: relative; flex: none; }
 .dfs-sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px;
-                 border-radius: 50%; background: #999; transition: left .12s; }
-.dfs-row.on .dfs-sw { background: var(--gc, #4f8ef7); }
+                 border-radius: 50%; background: #8c8173; transition: left .12s; }
+.dfs-row.on .dfs-sw { background: var(--gc, #5b93d6); }
 .dfs-row.on .dfs-sw::after { left: 16px; background: #fff; }
 .dfs-row.locked .dfs-sw { visibility: hidden; }
 .dfs-t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dfs-row:not(.on):not(.locked) .dfs-t { color: #777; text-decoration: line-through; }
-.dfs-m { color: #777; font-size: 10px; flex: none; }
-.dfs-go { flex: none; border: 1px solid #3c3c3c; background: #2a2a2a; color: #ccc; border-radius: 4px;
+.dfs-row:not(.on):not(.locked) .dfs-t { color: #8c8173; text-decoration: line-through; }
+.dfs-m { color: #8c8173; font-size: 10px; flex: none; }
+.dfs-go { flex: none; border: 1px solid #3a3129; background: #26201a; color: #d8cdbc; border-radius: 4px;
           padding: 0 6px; cursor: pointer; }
-.dfs-go:hover { background: #3a3a3a; }
-.dfs-empty { color: #777; padding: 6px; }
+.dfs-go:hover { background: #3a3129; }
+.dfs-empty { color: #8c8173; padding: 6px; }
 `;
 
 function injectStyles() {
@@ -164,7 +164,7 @@ function buildPanel(node) {
             const lock = locked.has(gr.title);
             const row = document.createElement("div");
             row.className = "dfs-row" + (st.on ? " on" : "") + (lock ? " locked" : "");
-            row.style.setProperty("--gc", gr.color || "#4f8ef7");
+            row.style.setProperty("--gc", gr.color || "#5b93d6");
             row.title = lock ? "Always on" :
                 (st.kind === "mute" ? "Off = muted (holds an output)" : "Off = bypassed (data passes through)");
             const sw = document.createElement("span"); sw.className = "dfs-sw";

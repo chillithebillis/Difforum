@@ -24,12 +24,12 @@ let CATALOG = {
         "sway", "breathe", "drift", "handheld", "shake", "free",
     ].map((id) => ({ id, label: id.replace(/_/g, " "), group: "basic", hint: "", depth: false })),
     moods: [
-        { id: "calm", color: "#4a90d9", strength: 0.44 },
-        { id: "build", color: "#e0a020", strength: 0.52 },
-        { id: "tense", color: "#e2703a", strength: 0.57 },
-        { id: "climax", color: "#a45ec4", strength: 0.63 },
-        { id: "resolve", color: "#37a86b", strength: 0.44 },
-        { id: "dream", color: "#1f9c8c", strength: 0.48 },
+        { id: "calm", color: "#5f86a8", strength: 0.44 },
+        { id: "build", color: "#d7a443", strength: 0.52 },
+        { id: "tense", color: "#d9652b", strength: 0.57 },
+        { id: "climax", color: "#b8436b", strength: 0.63 },
+        { id: "resolve", color: "#6f8f4e", strength: 0.44 },
+        { id: "dream", color: "#8a79b8", strength: 0.48 },
     ],
     easings: ["linear", "ease_in", "ease_out", "ease_in_out", "step"],
     reactions: [{ id: "none", hint: "" }, { id: "beat_pulse", hint: "" }, { id: "onset_shake", hint: "" },
@@ -152,23 +152,23 @@ function injectStyles() {
     const el = document.createElement("style");
     el.id = "dfx-css";
     el.textContent = `
-.dfx { --bg:#141414; --panel:#1c1c1c; --line:#2c2c2c; --txt:#d4d4d4; --dim:#7a7a7a; --acc:#4f8ef7;
+.dfx { --bg:#15120f; --panel:#1d1915; --line:#2f2822; --txt:#e9e1d3; --dim:#8c8173; --acc:#5b93d6;
   font: 11px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; color: var(--txt);
-  background: var(--bg); border-radius: 8px; display: flex; flex-direction: column; height: 100%;
+  background: var(--bg); border-radius: 4px; display: flex; flex-direction: column; height: 100%;
   box-sizing: border-box; overflow: hidden; pointer-events: none; user-select: none; }
 .dfx > * { pointer-events: auto; }
 .dfx-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--panel);
   border-bottom: 1px solid var(--line); }
-.dfx-btn { background: #2a2a2a; border: 1px solid #3c3c3c; color: var(--txt); border-radius: 5px;
+.dfx-btn { background: #26201a; border: 1px solid #3a3129; color: var(--txt); border-radius: 5px;
   padding: 3px 9px; cursor: pointer; font: inherit; white-space: nowrap; }
-.dfx-btn:hover { background: #343434; }
-.dfx-btn.on, .dfx-btn.pri { background: #22406f; border-color: var(--acc); }
-.dfx-time { font-variant-numeric: tabular-nums; color: var(--dim); min-width: 96px; }
+.dfx-btn:hover { background: #302820; }
+.dfx-btn.on, .dfx-btn.pri { background: #1c2a3d; border-color: var(--acc); color: #cfe0f5; }
+.dfx-time { font-family: "JetBrains Mono", "SF Mono", Menlo, ui-monospace, monospace; font-variant-numeric: tabular-nums; color: var(--dim); min-width: 96px; }
 .dfx-sp { flex: 1; }
 .dfx-main { display: flex; gap: 0; flex: 0 0 250px; }
 .dfx-prev { width: 38%; min-width: 180px; max-width: 320px; padding: 8px; box-sizing: border-box;
   border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
-.dfx-prev canvas { width: 100%; background: #0b0b0b; border-radius: 5px; }
+.dfx-prev canvas { width: 100%; background: #0d0b09; border-radius: 3px; }
 .dfx-cap { color: var(--dim); font-size: 10px; min-height: 26px; overflow: hidden; }
 .dfx-tl { flex: 1; position: relative; }
 .dfx-tl canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: default; }
@@ -178,23 +178,23 @@ function injectStyles() {
 .dfx-lbl { color: var(--dim); font-size: 10px; text-transform: uppercase; letter-spacing: .05em; }
 .dfx-chip { padding: 3px 9px; border-radius: 12px; cursor: pointer; border: 1px solid transparent;
   font-size: 10px; color: #fff; opacity: .55; }
-.dfx-chip.on { opacity: 1; border-color: #fff; }
+.dfx-chip.on { opacity: 1; border-color: #f6ead6; }
 .dfx-moves { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 3px; width: 100%; }
 .dfx-mv { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 2px;
-  border-radius: 6px; background: #232323; border: 1px solid #2f2f2f; cursor: pointer; position: relative; }
-.dfx-mv:hover { background: #2c2c2c; }
-.dfx-mv.on { border-color: var(--acc); background: #1f2f4a; }
-.dfx-mv span { font-size: 9px; color: #bdbdbd; text-align: center; }
-.dfx-mv i { position: absolute; top: 2px; right: 4px; font-style: normal; font-size: 8px; color: #e0a020; }
+  border-radius: 4px; background: #201b16; border: 1px solid #2f2822; cursor: pointer; position: relative; }
+.dfx-mv:hover { background: #2a231c; }
+.dfx-mv.on { border-color: var(--acc); background: #1c2a3d; }
+.dfx-mv span { font-size: 9px; color: #cbbfae; text-align: center; }
+.dfx-mv i { position: absolute; top: 2px; right: 4px; font-style: normal; font-size: 8px; color: #5b93d6; }
 .dfx-grp { font-size: 9px; color: var(--dim); grid-column: 1 / -1; margin-top: 2px; }
 .dfx-sl { display: flex; align-items: center; gap: 6px; min-width: 150px; flex: 1; }
 .dfx-sl input[type=range] { flex: 1; accent-color: var(--acc); }
 .dfx-sl .dfx-lbl { white-space: nowrap; }
 .dfx-sl b { font-weight: 500; min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; }
-.dfx select, .dfx textarea { background: #242424; color: var(--txt); border: 1px solid #3a3a3a;
+.dfx select, .dfx textarea { background: #201b16; color: var(--txt); border: 1px solid #3a3129;
   border-radius: 5px; padding: 3px 6px; font: inherit; }
 .dfx textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 44px; user-select: text; }
-.dfx-warn { color: #e0a020; font-size: 10px; padding: 0 8px 6px; }
+.dfx-warn { color: #5b93d6; font-size: 10px; padding: 0 8px 6px; }
 .dfx-hint { color: var(--dim); font-size: 10px; }
 .dfx-head b { font-weight: 600; font-size: 12px; }
 `;
@@ -544,8 +544,8 @@ function buildEditor(node, tw) {
         ctx.clearRect(0, 0, W, H);
         const L = lanes();
         // ruler
-        ctx.fillStyle = "#1a1a1a"; ctx.fillRect(0, 0, W, RULER);
-        ctx.fillStyle = "#6c6c6c"; ctx.font = "9px sans-serif";
+        ctx.fillStyle = "#1b1712"; ctx.fillRect(0, 0, W, RULER);
+        ctx.fillStyle = "#7d7265"; ctx.font = "9px ui-monospace, Menlo, monospace";
         clampView();
         const visS = span() / setup.fps;
         const pxPerS = (W - 2 * PAD) / Math.max(1e-6, visS);
@@ -559,16 +559,16 @@ function buildEditor(node, tw) {
             ctx.fillText(lab, x + 2, 11);
         }
         if (vSpan > 0) {                      // mini-map of the visible window
-            ctx.fillStyle = "#4f8ef755";
+            ctx.fillStyle = "#5b93d655";
             ctx.fillRect(PAD + (v0 / N()) * (W - 2 * PAD), RULER - 2, (span() / N()) * (W - 2 * PAD), 2);
         }
         ctx.save();
         ctx.beginPath(); ctx.rect(PAD, RULER, W - 2 * PAD, H - RULER); ctx.clip();
         // lane backgrounds + labels
         for (const [name, [y, h]] of Object.entries(L)) {
-            ctx.fillStyle = "#181818"; ctx.fillRect(PAD, y, W - 2 * PAD, h);
+            ctx.fillStyle = "#18140f"; ctx.fillRect(PAD, y, W - 2 * PAD, h);
             if (name === "energy" || !tl[name]?.length) {
-                ctx.fillStyle = "#4a4a4a"; ctx.font = "9px sans-serif";
+                ctx.fillStyle = "#5a5047"; ctx.font = "9px ui-monospace, Menlo, monospace";
                 ctx.fillText(name === "energy" ? "ENERGY (denoise)" :
                              name === "keys" ? "KEYS · click to mark a key moment" :
                              `${name.toUpperCase()} · double-click to add`,
@@ -607,11 +607,11 @@ function buildEditor(node, tw) {
             const [y, h] = L.camera;
             const x0 = fx(c.start, W), x1 = fx(blockEnd(tl.camera, i), W);
             const mv = moveOf(c.move);
-            ctx.fillStyle = mv.depth ? "#3a3222" : "#23324a";
+            ctx.fillStyle = mv.depth ? "#3d2c18" : "#2a2420";
             roundRect(ctx, x0 + 1, y + 2, Math.max(4, x1 - x0 - 2), h - 4, 5, true);
             if (sel?.track === "camera" && sel.i === i) outline(ctx, x0 + 1, y + 2, x1 - x0 - 2, h - 4);
-            drawGlyph(ctx, c.move, x0 + 5, y + 6, 22, "#e6e6e6");
-            ctx.fillStyle = "#e6e6e6"; ctx.font = "600 10px sans-serif";
+            drawGlyph(ctx, c.move, x0 + 5, y + 6, 22, "#efe6d6");
+            ctx.fillStyle = "#efe6d6"; ctx.font = "600 10px sans-serif";
             clipText(ctx, mv.label, x0 + 31, y + 15, x1 - x0 - 36);
             ctx.fillStyle = "#ffffff88"; ctx.font = "9px sans-serif";
             const head = c.move === "free"
@@ -627,11 +627,11 @@ function buildEditor(node, tw) {
             const [y, h] = L.keys;
             const x = fx(k.start, W), cy = y + h / 2;
             const on = sel?.track === "keys" && sel.i === i;
-            ctx.strokeStyle = "#ff5fa266"; ctx.beginPath(); ctx.moveTo(x, L.scenes[0]); ctx.lineTo(x, y); ctx.stroke();
-            ctx.fillStyle = on ? "#fff" : "#ff5fa2";
+            ctx.strokeStyle = "#e5483a66"; ctx.beginPath(); ctx.moveTo(x, L.scenes[0]); ctx.lineTo(x, y); ctx.stroke();
+            ctx.fillStyle = on ? "#fff" : "#e5483a";
             ctx.beginPath(); ctx.moveTo(x, cy - 6); ctx.lineTo(x + 6, cy); ctx.lineTo(x, cy + 6); ctx.lineTo(x - 6, cy);
             ctx.closePath(); ctx.fill();
-            ctx.fillStyle = "#ffd3e6"; ctx.font = "9px sans-serif";
+            ctx.fillStyle = "#f5d0c8"; ctx.font = "9px sans-serif";
             const nx = i + 1 < tl.keys.length ? fx(tl.keys[i + 1].start, W) : W - PAD;
             clipText(ctx, k.label || `K${i + 1}`, x + 9, cy + 3, nx - x - 14);
         });
@@ -641,10 +641,10 @@ function buildEditor(node, tw) {
             const pts = energyCurve();
             const auto = !tl.energy.length;
             const vy = (v) => y + h - 4 - clamp(v, 0, 1) * (h - 8);
-            ctx.strokeStyle = "#2a2a2a";
+            ctx.strokeStyle = "#2c251e";
             for (const q of [0.25, 0.5, 0.75]) { ctx.beginPath(); ctx.moveTo(PAD, vy(q)); ctx.lineTo(W - PAD, vy(q)); ctx.stroke(); }
             if (pts.length) {
-                ctx.strokeStyle = auto ? "#6f6f6f" : "#f0b53a";
+                ctx.strokeStyle = auto ? "#7d7265" : "#5b93d6";
                 ctx.setLineDash(auto ? [4, 3] : []);
                 ctx.lineWidth = 1.6;
                 ctx.beginPath();
@@ -654,18 +654,18 @@ function buildEditor(node, tw) {
                 ctx.stroke();
                 ctx.setLineDash([]); ctx.lineWidth = 1;
                 if (!auto) tl.energy.forEach(([f, v], i) => {
-                    ctx.fillStyle = sel?.track === "energy" && sel.i === i ? "#fff" : "#f0b53a";
+                    ctx.fillStyle = sel?.track === "energy" && sel.i === i ? "#fff" : "#5b93d6";
                     ctx.beginPath(); ctx.arc(fx(f, W), vy(v), 4, 0, 7); ctx.fill();
                 });
             }
-            ctx.fillStyle = "#5a5a5a"; ctx.font = "9px sans-serif";
+            ctx.fillStyle = "#6a5f53"; ctx.font = "9px sans-serif";
             ctx.fillText(auto ? "auto from moods · click to draw" : "click: add · drag: move · alt-click: remove",
                          W - PAD - 190, y + 10);
         }
         ctx.restore();
         // playhead
         const px = fx(playhead, W);
-        ctx.fillStyle = "#4f8ef7"; ctx.fillRect(px, 0, 1.5, H);
+        ctx.fillStyle = "#5b93d6"; ctx.fillRect(px, 0, 1.5, H);
         ctx.beginPath(); ctx.moveTo(px - 4, 0); ctx.lineTo(px + 5.5, 0); ctx.lineTo(px + 0.75, 6); ctx.fill();
     }
 
@@ -673,7 +673,7 @@ function buildEditor(node, tw) {
         const r = pc.getBoundingClientRect();
         pc.style.height = Math.round(r.width * (setup.height / setup.width)) + "px";
         const [ctx, W, H] = sizeCanvas(pc);
-        ctx.fillStyle = "#0b0b0b"; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = "#0d0b09"; ctx.fillRect(0, 0, W, H);
         const sx = W / setup.width, sy = H / setup.height;
         // the "world": the pinned picture (or a grid of the first frame), carried by the camera
         let a = cameraAt(playhead);
@@ -695,7 +695,7 @@ function buildEditor(node, tw) {
             ctx.restore();
         } else {
             const g = ctx.createLinearGradient(0, 0, gw, gh);
-            g.addColorStop(0, "#1e3a5f"); g.addColorStop(0.5, "#2b1e4a"); g.addColorStop(1, "#4a2a1e");
+            g.addColorStop(0, "#2b2118"); g.addColorStop(0.5, "#3a2a1c"); g.addColorStop(1, "#4a2e1a");
             ctx.fillStyle = g; ctx.fillRect(0, 0, gw, gh);
         }
         ctx.strokeStyle = pic ? "#ffffff14" : "#ffffff30"; ctx.lineWidth = Math.max(1, gw / 300);
@@ -1088,7 +1088,7 @@ function buildEditor(node, tw) {
                 const b = el("div", "dfx-mv" + (mv.id === c.move ? " on" : ""));
                 b.title = mv.hint || mv.label;
                 const cv = el("canvas"); cv.width = 44; cv.height = 44; cv.style.width = "22px"; cv.style.height = "22px";
-                const g = cv.getContext("2d"); g.scale(2, 2); drawGlyph(g, mv.id, 0, 0, 22, mv.id === c.move ? "#fff" : "#bdbdbd");
+                const g = cv.getContext("2d"); g.scale(2, 2); drawGlyph(g, mv.id, 0, 0, 22, mv.id === c.move ? "#fff" : "#cbbfae");
                 b.append(cv, el("span", null, mv.label));
                 if (mv.depth) b.append(el("i", null, "3D"));
                 b.addEventListener("click", () => {

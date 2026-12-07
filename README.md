@@ -16,6 +16,10 @@ feedback look. The camera also goes out to After Effects and Blender.
 
 </div>
 
+![Four 10-second stories: MiniMax H3 animating a Difforum look pass](docs/media/h3_lookpass.webp)
+
+<sub>Moth · Salt flat · Candles · Canyon. One Director timeline each, a light Deforum look pass every second, MiniMax H3 in between. About three minutes of GPU per clip.</sub>
+
 ![The Director timeline](docs/media/director.jpg)
 
 ## What it does
@@ -87,6 +91,25 @@ gentle cameras.
 
 No camera expressions to write. They are still there if you want them.
 
+## Field notes (December 2026)
+
+A night of measured tests on one GPU (RTX PRO 6000), same footage and timelines,
+one variable at a time. Flicker is the motion-compensated frame difference
+(0–255, lower is steadier). Full notes and every clip: **[docs/STUDY.md](docs/STUDY.md)**.
+
+![Cadence study](docs/media/study_cadence.jpg)
+
+| Question | Result | Use it as |
+|---|---|---|
+| What steadies a restyle? | Fixed seed + feedback 0.5: flicker 7–13. A new seed per frame: 20–33 | the default |
+| Paint every frame, or one in N? | **Cadence 3 + flow tween**: flicker 7.1 at 0.52 s/frame, against 11.0 at 1.07 s/frame for every frame | the default |
+| Do cleaner control maps help? | Clip-wide depth + soft line vs raw depth + edges: 7.0 vs 7.2. No real difference | optional |
+| Why did the Deforum flights shake? | Cadence 2 + ancestral sampler + high energy. Cadence 1, euler, energy 0.32–0.45 halves the flicker | the feedback recipe |
+| Video model or feedback? | H3 alone is smooth (1.7) but ignores prompt travel. **H3 + a light look pass** transforms and stays fluid (3.7–6.4) | the H3 recipe |
+| Seeds for stop-motion layers? | Each seed is a different take at the same stability (6.7–14) | per render, not per frame |
+
+![H3 layers](docs/media/study_h3_layers.jpg)
+
 ## Quick start
 
 1. Install from **ComfyUI Manager** (search "Difforum"), or:
@@ -113,7 +136,6 @@ No camera expressions to write. They are still there if you want them.
 | 10 | `h3_multikeyframe_guides` | **MiniMax H3**: keyframes along your camera, anchored inside the generation | MiniMax H3 ref2va |
 | 11 | `h3_deforum_look` | **Deforum / AnimateDiff look with H3 motion**: a turbo feedback pass sets the look, H3 animates between its frames, Look Mix brings the texture back | turbo SDXL + H3 ref2va |
 | 12 | `long_shot_keys` | **A 30 s long shot** with five scenes, three image keys and a previz, for installations | a turbo model + 3 images |
-
 | 13 | `restyle_any_video` | **Restyle a clip you already have** (H3, LTX, live action) into the Deforum / AnimateDiff / Disco look, then 2K | a turbo model + a video |
 | 14 | `animatediff_on_video` | **AnimateDiff vid2vid**: SD 1.5 + AnimateDiff-Evolved + depth / canny ControlNets on any clip, then 2K | AnimateDiff-Evolved, Advanced-ControlNet, an SD 1.5 checkpoint, a motion module, SD 1.5 ControlNets |
 | 15 | `animatediff_lcm_fast` | **AnimateDiff LCM**: template 14 in 8 steps with AnimateLCM, plus a x1.5 hi-res pass | as 14, with the AnimateLCM motion module + LoRA |
@@ -125,6 +147,12 @@ No camera expressions to write. They are still there if you want them.
 | 21 | `animatediff_travel_pictures` | **AnimateDiff travel through your pictures**: SparseCtrl keyframes + a prompt per frame, AnimateDiff invents the in-betweens | AnimateDiff-Evolved, Advanced-ControlNet, SD 1.5, SparseCtrl RGB |
 | 22 | `restyle_zimage_fun_control` | **Z-Image Turbo restyle with structure**: Fun ControlNet Union (depth + line) applied per frame through the Fun Control engine, resume cache on | Z-Image Turbo + Fun ControlNet Union 2.1 8-step |
 | 23 | `restyle_p_h3_image` | **P-H3-Image restyle**: the distilled 8-step schedule started part-way on every frame through the P-H3 engine | MiniMax H3 fl2va + P-H3-Image LoRA, text encoder, VAE |
+| 24 | `restyle_flux1_lora` | **Flux.1 + a style LoRA**: ink, retro anime, glass… with the union ControlNet on Control Maps | Flux.1 dev fp8 + LoRA + ControlNet union |
+| 25 | `restyle_flux2_klein` | **Flux.2 Klein 4B**: the fast restyle, 4 steps, about 0.25 s/frame | Flux.2 Klein 4B + Qwen3 4B + Flux.2 VAE |
+
+Templates 22 and 24 run through **Control Maps**: one depth normalisation for the
+whole clip (no per-frame pumping), flow-smoothed maps, a soft XDoG line and an
+optional subject mask that Restyle can repaint more strongly than the background.
 
 Every template is laid out in the same blocks: **Control** (switches and notes),
 **Direction**, **Previz** on the top row; **Models → Render → Restyle → Upscale 2K
@@ -161,7 +189,7 @@ Both use ComfyUI's core MiniMax H3 nodes.
 | **Setup** | Setup: duration in seconds, aspect, and snapping to each model's grid (H3 17k+5 @ 24 fps, LTX 8k+1, Wan 4k+1); Workflow Switches |
 | **Direction** | Director (timeline), Camera (keys), Camera (expressions), Storyboard, Keyframe Images, Animatic (previz) |
 | **Curves & prompts** | Schedule, Schedule Plot, Audio Analyzer, Audio Curve, Prompt Travel |
-| **Render** | Feedback Sampler, Live Sampler, Restyle, Render Options, Engine · Fun Control, Engine · P-H3-Image |
+| **Render** | Feedback Sampler, Live Sampler, Restyle, Control Maps, Render Options, Engine · Fun Control, Engine · P-H3-Image |
 | **Video model bridges** | Guide Frames, Keyframes, Fill Reveal (AI), Camera → Prompt, H3 Guides, H3 Shot, LTX Guides |
 | **Export** | Camera Export (AE / Blender / JSON), Camera Import |
 | **Post** | Upscale (2K / 4K), Look Mix, Loop, Symmetry, Echo Trails, Flow Stabilize, Detail Guard, Manifest |
@@ -170,14 +198,16 @@ The full reference is in **[docs/NODES.md](docs/NODES.md)**. Every node also sho
 
 ## The Deforum look, rebuilt
 
-![Feedback render](docs/media/kaleidoscope.webp)
+![Three feedback flights: Tide, Archive, Garden](docs/media/feedback_flights.webp)
+
+<sub>SDXL Turbo at 432×768, 24 fps, cadence 1, euler, energy 0.32–0.45. Turbo models break above ~768 px: use SDXL + DMD2 or Z-Image for larger frames.</sub>
 
 The Feedback Sampler runs on any image model and fixes what made the original
 Deforum hard to use:
 
 - **Depth follows the image**, so parallax stays true for the whole clip.
 - **3D moves never freeze.** Without a depth map they become pseudo-3D, and the node says so.
-- **Cadence without pops.** Only every Nth frame is diffused; the frames in between are crossfaded.
+- **Cadence without pops.** Only every Nth frame is diffused. Restyle fills the gaps from *both* painted keys along the optical flow (`tween flow`), or holds them for a stepped, stop-motion feel (`tween hold`).
 - **Revealed edges are repainted** instead of smeared.
 - **Colour locks per scene**, so prompt travel can change the palette.
 - **Steps scale with the energy**, like Deforum: a frame at denoise 0.5 runs half the
@@ -192,6 +222,7 @@ Deforum hard to use:
 | [Node reference](docs/NODES.md) | Every input and output |
 | [Performance](docs/PERFORMANCE.md) | Speed vs. quality, Apple Silicon |
 | [Models](docs/MODELS.md) | What works well, and the settings |
+| [Field notes](docs/STUDY.md) | What we measured, the recipes that came out of it, and what failed |
 | [Engines](docs/ENGINES.md) | Restyle with Z-Image Fun ControlNet or P-H3-Image; resume, chunks, ranges |
 | [Prompt pack](docs/PROMPTS.md) | Ready-made scene sets |
 | [Expressions](docs/EXPRESSIONS.md) | The math syntax, for power users |

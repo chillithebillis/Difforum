@@ -39,8 +39,8 @@ MOODS = {
 }
 
 MOOD_COLORS = {
-    "calm": "#4a90d9", "build": "#e0a020", "tense": "#e2703a",
-    "climax": "#a45ec4", "resolve": "#37a86b", "dream": "#1f9c8c",
+    "calm": "#5f86a8", "build": "#d7a443", "tense": "#d9652b",
+    "climax": "#b8436b", "resolve": "#6f8f4e", "dream": "#8a79b8",
 }
 
 # audio reaction per camera block (applied when an audio analysis is connected)
