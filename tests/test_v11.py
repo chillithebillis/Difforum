@@ -177,7 +177,7 @@ def test_restyle_run_does_not_shadow_inputs():
 
 def test_blend_conditioning_keeps_longer_prompt():
     import torch
-    from core.prompt import blend_conditioning
+    from difforum.core.prompt import blend_conditioning
     short = [[torch.ones(1, 4, 8), {"pooled_output": torch.ones(1, 8)}]]
     long_ = [[torch.full((1, 10, 8), 2.0), {"pooled_output": torch.zeros(1, 8), "attention_mask": torch.ones(1, 10)}]]
     out = blend_conditioning(short, long_, 0.5)
@@ -189,7 +189,7 @@ def test_blend_conditioning_keeps_longer_prompt():
 
 def test_blend_tween_never_falls_back_to_source():
     import torch
-    from core.flow import blend_tween
+    from difforum.core.flow import blend_tween
     a = torch.zeros(1, 4, 4, 3)
     b = torch.ones(1, 4, 4, 3)
     none = torch.zeros(1, 4, 4, 1)
@@ -205,7 +205,7 @@ def test_blend_tween_never_falls_back_to_source():
 def test_warp_carry_keeps_shapes():
     import numpy as np
     import torch
-    from core.flow import warp_carry
+    from difforum.core.flow import warp_carry
     g = (np.random.RandomState(0).rand(32, 48) * 255).astype(np.uint8)
     img = torch.rand(1, 32, 48, 3)
     out, conf = warp_carry(img, torch.ones(1, 32, 48, 1), g, g, 1.0, "farneback", True)
