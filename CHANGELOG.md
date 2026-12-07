@@ -1,6 +1,20 @@
 # Changelog
 
-## 1.2.0 (in progress, branch `v1.2-flow`)
+## 1.2.0 (beta)
+
+### New in December
+- **Template 26**: the classic Deforum loop (camera, energy, prompt travel) on **Z-Image Turbo**.
+- **Template 27**: the same loop on **Flux.1 dev + a style LoRA**.
+- **Template 28**: build the space and the camera in **Blender**, paint it in Difforum. Exact depth and a
+  line / word mask from the 3D scene drive the Z-Image Fun ControlNet; the Director carries the prompt
+  travel. `tools/blender/difforum_guide_scene.py` builds the example: a tunnel that opens into a
+  labyrinth, an impossible crane and a light line that writes words.
+- `tools/camera_convert.py`: any camera JSON (Difforum, Blender, After Effects) to an After Effects or
+  Blender script, so one move can be shared by Blender, AE and Difforum.
+- README rewritten for newcomers; `docs/STUDY.md` field notes with animated comparisons;
+  `docs/TEMPLATES.md` and `docs/FEATURES.md` hold the detail the README used to carry.
+- CI: the Comfy Registry publish skips cleanly when the token is not set; actions updated.
+- Tests import the package as `difforum`, so CI passes from any folder name.
 
 ### From the December study (docs/STUDY.md)
 - Image-model restyle templates (13, 22-25) ship with **cadence 3 + `tween flow`**: in the study it gave

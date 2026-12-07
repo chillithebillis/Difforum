@@ -12,8 +12,15 @@ jobs:
   publish:
     if: github.repository_owner == 'chillithebillis'
     runs-on: ubuntu-latest
+    env:
+      HAS_TOKEN: ${{ secrets.REGISTRY_ACCESS_TOKEN != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Token check
+        if: env.HAS_TOKEN != 'true'
+        run: echo "::notice::REGISTRY_ACCESS_TOKEN is not set; skipping the Comfy Registry publish."
+      - uses: actions/checkout@v5
+        if: env.HAS_TOKEN == 'true'
       - uses: Comfy-Org/publish-node-action@v1
+        if: env.HAS_TOKEN == 'true'
         with:
           personal_access_token: ${{ secrets.REGISTRY_ACCESS_TOKEN }}
