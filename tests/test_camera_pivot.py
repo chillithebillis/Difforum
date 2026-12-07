@@ -5,9 +5,9 @@ import json
 import numpy as np
 import pytest
 
-from core.camera import build_camera
-from core.direction import build_direction
-from core.export import camera_track_to_world, reference_z
+from difforum.core.camera import build_camera
+from difforum.core.direction import build_direction
+from difforum.core.export import camera_track_to_world, reference_z
 
 W, H, N = 1024, 576, 96
 
