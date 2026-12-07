@@ -43,6 +43,11 @@ Painting every frame is the slowest option and the shakiest. Painting one frame 
 and letting optical flow move the picture between them is **twice as fast and smoother**.
 `hold` keeps the painted frame still until the next one: a stepped look, on purpose.
 
+**Watch the flow clip:** it shows a mask error, a ghost of the old picture where something
+was hidden and comes into view (the cube in the pan). These clips were rendered before the
+1.2 fix, which builds each in-between from *both* painted frames and only trusts the motion
+where it is valid. The numbers stand; the clip will be re-rendered with the fix.
+
 | | s/frame | flicker |
 |---|---|---|
 | every frame | 1.07 | 11.0 |
@@ -98,7 +103,8 @@ H3 animates in between.
 A moving pattern can steer the picture, QR-Monster style. Short, eased loops (5 s) work
 better than slow 30 s ones. Feed the map **straight** into the ControlNet: sending it
 through a depth estimator first erased its shapes. So far only the grid is clearly
-followed; this one is still open.
+followed, and the ControlNet did not pick up the motion of things well. Still open: next we try
+better-resolved masks and maps.
 
 ## 8. Camera out to After Effects and Blender
 
