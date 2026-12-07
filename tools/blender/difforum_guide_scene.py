@@ -240,15 +240,18 @@ line_cu.bevel_factor_start = 1.0
 line_cu.keyframe_insert("bevel_factor_start", frame=175)
 
 word_objs = []
-spans = [(178, 202, 214), (210, 236, 240)]  # (write starts, written by, dissolve done)
+spans = [(178, 198, 210), (211, 234, 240)]  # one word at a time, centred  # (write starts, written by, dissolve done)
 for i, word in enumerate(WORDS[:2]):
     td = bpy.data.curves.new(f"word_{i}_text", "FONT")
     td.body = word
     td.align_x, td.align_y = "CENTER", "CENTER"
-    td.size = 7.0
+    # the first word is written where the crane is looking mid-rise, the second at the zenith
+    width = 14.0 if i == 0 else 30.0
+    td.size = min(7.0, width / (0.62 * max(len(word), 1)))
     tobj = link(bpy.data.objects.new(f"word_{i}_text", td), C_LINE)
-    tobj.location = (maze_c.x, maze_c.y + (6 if i == 0 else -6), WALL_H + 0.4)
-    tobj.rotation_euler = (0, 0, math.radians(180))     # reads upright from the zenith camera
+    tobj.location = ((-8.5, 16.5, WALL_H + 0.4) if i == 0 else (maze_c.x, maze_c.y, WALL_H + 0.45))
+    # each word faces the camera's heading while it is written (the crane rolls half a turn)
+    tobj.rotation_euler = (0, 0, math.radians(62 if i == 0 else 180))
     # text -> curve outlines, so the strokes can be written on like the line
     for o in bpy.context.view_layer.objects:
         o.select_set(False)
@@ -352,6 +355,10 @@ if only:
         scn.render.filepath = os.path.join(OUT, "guide_clay", f"clay_{f:04d}")
         bpy.ops.render.render(write_still=True)
 else:
+    rng = os.environ.get("DIFFORUM_RANGE", "")          # e.g. "170-215" re-renders part of the shot
+    if rng:
+        scn.frame_start, scn.frame_end = (int(x) for x in rng.split("-"))
     bpy.ops.render.render(animation=True)
+    scn.frame_start, scn.frame_end = 1, N
 bpy.ops.wm.save_as_mainfile(filepath=blend)
 print("rendered")
