@@ -103,9 +103,13 @@ flat pop graphics.
 ## 8. Camera out to Blender
 
 The Director's 3D camera loads in Blender at 24 fps with one key per frame.
-Three moves export wrong and are being fixed: `orbit` yaws in place instead of
-circling the subject, `crane_up` barely rises, `dolly_zoom` pushes in *and*
-narrows the lens.
+The test found three moves wrong: `orbit` yawed in place instead of circling the
+subject, `crane_up` went down and looked up, `dolly_zoom` pushed in *and* narrowed
+the lens. Checking the rest showed `tilt_up`/`tilt_down` and `rise` were also
+inverted. Fixed in 1.2: in 3d the Director turns orbits and cranes around the subject
+(the point at the reference depth), and the dolly zoom widens the lens by exactly the
+change in distance, so the subject keeps its size. The same track drives the render,
+the previz and the AE / Blender exports, and `tests/test_camera_pivot.py` checks it.
 
 ## Recipes
 

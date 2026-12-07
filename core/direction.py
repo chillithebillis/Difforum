@@ -361,6 +361,46 @@ def _free_poses(axes: dict, blocks: list[dict], n: int, w: int, h: int, scale: f
             prev = cur
 
 
+# moves that turn around the subject instead of around the lens
+PIVOT_MOVES = ("orbit_left", "orbit_right", "crane_up")
+REF_Z = 50.5   # the reference depth with the default near 1 / far 100 / reference 0.5
+
+
+def _pivot_moves(axes: dict, lens: list, blocks: list[dict], n: int, width: int):
+    """Make orbits and cranes turn around the subject (the point at the reference depth on
+    the optical axis) and make the dolly zoom hold the subject's size.
+
+    A rotation alone turns the camera in place, so an orbit used to yaw away from the
+    subject and a crane only tilted. For a pivot P, the step that keeps P still is the
+    rotation R plus a translation t = P - R.P; x/y are stored in pixels at the reference
+    depth, so they are divided by the lateral scale (REF_Z / focal) the renderer and the
+    exporters multiply them by."""
+    from .camera import euler_to_matrix
+
+    pivot = (0.0, 0.0, REF_Z)
+    for i, b in enumerate(blocks):
+        move = b["move"]
+        if move not in PIVOT_MOVES and move != "dolly_zoom":
+            continue
+        start = max(1, min(b["start"], n))
+        end = min(blocks[i + 1]["start"], n) if i + 1 < len(blocks) else n
+        dist = REF_Z
+        for f in range(start, end):
+            if move == "dolly_zoom":
+                # exact vertigo: scale the lens by the change in distance to the subject
+                new = max(REF_Z * 0.1, dist + float(axes["translation_z"][f]))
+                axes["zoom"][f] = new / dist
+                dist = new
+                continue
+            rot = euler_to_matrix(axes["rotation_3d_x"][f], axes["rotation_3d_y"][f], 0.0)
+            rp = rot @ pivot
+            focal = 0.5 * width / math.tan(math.radians(float(lens[f])) * 0.5)
+            lat = REF_Z / focal
+            axes["translation_x"][f] += (pivot[0] - rp[0]) / lat
+            axes["translation_y"][f] += (pivot[1] - rp[1]) / lat
+            axes["translation_z"][f] += pivot[2] - rp[2]
+
+
 def free_phrase(b: dict) -> str:
     """A free pose in camera words (the picture moving left means the camera moving right)."""
     parts = []
@@ -469,6 +509,8 @@ def build_direction(
         })
     axes, lens, _summary = keys_list_to_axis_values(keys, n, fps, extra_vars=audio_curves, blend=blend)
     _free_poses(axes, blocks, n, int(width), int(height), camera_scale)
+    if mode == "3d":
+        _pivot_moves(axes, lens, blocks, n, int(width))
     _react(axes, blocks, n, audio_curves, warnings)
 
     depth_moves = sorted({MOVE_INFO[b["move"]][0] for b in blocks if needs_depth(b["move"])})

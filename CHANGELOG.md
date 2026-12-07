@@ -7,6 +7,11 @@
   flicker 7.1 at 0.52 s/frame, against 11.0 at 1.07 s/frame painting every frame.
 - Template 11 paints its **first frame with Z-Image Turbo** instead of a Load Image placeholder; the look
   pass uses `euler` instead of `euler_ancestral` (less per-frame noise in the guides).
+- **Camera moves fixed** (render, previz and AE / Blender export share the track): in 3d,
+  `orbit_left/right` circle the subject instead of yawing in place, `crane_up` arcs up and over it
+  (it used to sink and look up), `dolly_zoom` widens the lens by exactly the change in distance so the
+  subject keeps its size. `tilt_up` / `tilt_down` and `rise` pointed the wrong way and are flipped.
+  Timelines that used tilt or rise will now move the other way: the old direction contradicted the label.
 - Feedback Sampler warns before the render (console and report) when a few-step model runs above
   ~832 px: SDXL Turbo / LCM collapse into repeating patterns in a feedback loop at that size.
 

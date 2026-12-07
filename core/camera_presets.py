@@ -131,22 +131,26 @@ def preset_schedules(preset: str, speed: float = 1.0, intensity: float = 1.0) ->
         out["zoom"] = c(1.0 + 0.012 * i * s)
     elif preset == "sway":
         out["rotation_3d_y"] = osc(0.8 * i, 120.0 / s)
-    elif preset == "dolly_zoom":  # vertigo
-        out["translation_z"] = c(-1.2 * i * s)
-        out["zoom"] = c(1.0 + 0.012 * i * s)
+    elif preset == "dolly_zoom":  # vertigo: the lens widens as the camera pushes in
+        # (the Director replaces this zoom with the exact per-frame compensation in 3d)
+        out["translation_z"] = c(-0.25 * i * s)
+        out["zoom"] = c(1.0 - 0.005 * i * s)
     elif preset == "rise":
-        out["translation_y"] = c(-1.5 * i * s)
+        # +y moves the scene down in the frame: the camera goes up
+        out["translation_y"] = c(1.5 * i * s)
         out["translation_z"] = c(-0.4 * i * s)
     elif preset == "shake":
         out["translation_x"] = osc(2.5 * i, 6.0 / s)
         out["translation_y"] = osc(2.0 * i, 5.0 / s)
-    elif preset == "tilt_up":
-        out["rotation_3d_x"] = c(0.4 * i * s)
-    elif preset == "tilt_down":
+    elif preset == "tilt_up":       # -x rotates the scene down: the lens looks up
         out["rotation_3d_x"] = c(-0.4 * i * s)
+    elif preset == "tilt_down":
+        out["rotation_3d_x"] = c(0.4 * i * s)
     elif preset == "crane_up":
-        out["translation_y"] = c(-1.6 * i * s)
-        out["rotation_3d_x"] = c(-0.15 * i * s)
+        # looks down a little more every frame; in 3d the Director pivots it around the
+        # subject, so the camera arcs up and over it instead of tilting in place
+        out["rotation_3d_x"] = c(0.35 * i * s)
+        out["translation_y"] = c(0.4 * i * s)
     elif preset == "handheld":
         p1, p2, p3 = 37.0 / s, 53.0 / s, 71.0 / s
         out["translation_x"] = (f"0:({0.6 * i:.4g}*sin(2*pi*t/{p1:.4g})"
