@@ -590,6 +590,110 @@ FEEDBACK_README = ("## Feedback render (SDXL)\n\nThe classic Deforum look on a m
                    "- **Workflow Switches** turn Previz, Render and Upscale on and off; ⌖ jumps to a group.")
 
 
+def _modern_loaders(g, kind):
+    """Loaders for the modern-model feedback templates. Returns (model, clip, vae, pos, neg) as
+    (node, output) pairs. Z-Image: AuraFlow shift + Qwen3 4B; Flux.1 dev: checkpoint + style LoRA."""
+    if kind == "zimage":
+        un = g.add("UNETLoader", size=(360, 90), unet_name="z_image_turbo_int8_convrot.safetensors",
+                   weight_dtype="default")
+        ms = g.add("ModelSamplingAuraFlow", size=(300, 80), shift=3.0)
+        g.link(un, "MODEL", ms, "model")
+        cl = g.add("CLIPLoader", size=(360, 110), clip_name="qwen_3_4b_fp8_mixed.safetensors",
+                   type="lumina2", device="default")
+        va = g.add("VAELoader", size=(300, 80), vae_name="ae.safetensors")
+        pos = g.add("CLIPTextEncode", size=(380, 140), title="Look / style (positive)",
+                    text="Cinematic 35mm film photograph, rich natural texture, soft directional light, "
+                         "high detail.")
+        g.link(cl, "CLIP", pos, "clip")
+        neg = g.add("ConditioningZeroOut", size=(260, 60))
+        g.link(pos, "CONDITIONING", neg, "conditioning")
+        return (ms, "MODEL"), (cl, "CLIP"), (va, "VAE"), (pos, "CONDITIONING"), (neg, "CONDITIONING")
+    ck = g.add("CheckpointLoaderSimple", size=(360, 100), ckpt_name="flux1-dev-fp8.safetensors")
+    lo = g.add("LoraLoader", size=(380, 130), lora_name="flux1-lora-zyd232s_ink_style.safetensors",
+               strength_model=0.8, strength_clip=0.8)
+    g.link(ck, "MODEL", lo, "model")
+    g.link(ck, "CLIP", lo, "clip")
+    pos = g.add("CLIPTextEncode", size=(380, 140), title="Look / style (positive)",
+                text="ink style, black ink brush strokes on rice paper, loose gestural lines")
+    g.link(lo, "CLIP", pos, "clip")
+    fg = g.add("FluxGuidance", size=(300, 80), guidance=3.0)
+    g.link(pos, "CONDITIONING", fg, "conditioning")
+    neg = g.add("ConditioningZeroOut", size=(260, 60))
+    g.link(pos, "CONDITIONING", neg, "conditioning")
+    return (lo, "MODEL"), (lo, "CLIP"), (ck, "VAE"), (fg, "CONDITIONING"), (neg, "CONDITIONING")
+
+
+MODERN_FEEDBACK = {
+    "zimage": dict(
+        title="26 · Feedback render with Z-Image Turbo (classic Deforum loop)",
+        readme="## Classic Deforum loop on Z-Image Turbo\n\nThe feedback loop of template 02 (last frame -> "
+               "camera -> light repaint -> repeat, while the prompt travels) with Z-Image Turbo underneath: "
+               "more detail and steadier faces than SDXL Turbo, and it holds larger frames.\n\n"
+               "- Z-Image paints the first frame too (8 steps, cfg 1, res_multistep / simple).\n"
+               "- Loop: cadence 1, energy 0.30-0.45 (the calm settings that glided in the study).\n"
+               "- Steps scale with energy: 8 steps x 0.4 = ~3 steps per frame.\n"
+               "- Test 2-3 s first; long_edge 768 to start, then 1024.",
+        prefix="video/difforum_fb_zimage", first=dict(steps=8, cfg=1.0, sampler="res_multistep", scheduler="simple"),
+        sampler=dict(steps=8, cfg=1.0, sampler_name="res_multistep", scheduler="simple", cadence=1)),
+    "flux": dict(
+        title="27 · Feedback render with Flux.1 dev + style LoRA (classic Deforum loop)",
+        readme="## Classic Deforum loop on Flux.1 dev + a style LoRA\n\nThe feedback loop of template 02 "
+               "with Flux.1 dev and a style LoRA: the LoRA keeps the medium (ink, anime, glass...) steady "
+               "from frame to frame while the camera flies and the prompt travels.\n\n"
+               "- Guidance lives in FluxGuidance (3.0); sampler cfg stays 1.0. Director prompts get Flux's "
+               "default guidance.\n"
+               "- 16 steps x energy 0.4 = ~6 steps per frame: slower than Z-Image, strongest styles.\n"
+               "- Swap the LoRA on Load LoRA; put its trigger words in the scene prompts.\n"
+               "- Test 2-3 s first; long_edge 768 to start.",
+        prefix="video/difforum_fb_flux", first=dict(steps=20, cfg=1.0, sampler="euler", scheduler="simple"),
+        sampler=dict(steps=16, cfg=1.0, sampler_name="euler", scheduler="simple", cadence=1)),
+}
+
+
+def wf_feedback_modern(kind):
+    m = MODERN_FEEDBACK[kind]
+    g = Graph(m["title"])
+    control(g, m["readme"], size=(480, 340))
+    tl = tl_json(120, energy=[[0, 0.32], [60, 0.42], [119, 0.36]])
+    with g.block(B_DIRECT, C_DIRECT, col=1, row=0):
+        s = g.add("Difforum_Setup", size=(320, 300), duration=5.0, long_edge=768)
+        d = g.add("Difforum_Director", size=(800, 880), camera_mode="2d", timeline=tl, look="cinematic")
+        g.link(s, "params", d, "params")
+    with g.block(B_MODELS, C_MODELS, col=0, row=1):
+        mo, cl, va, pos, neg = _modern_loaders(g, kind)
+        g.link(cl[0], cl[1], d, "clip")
+    f = m["first"]
+    with g.block(B_FIRST, C_MODELS, col=1, row=1):
+        lat = g.add("EmptyLatentImage", size=(260, 110), width=768, height=432, batch_size=1)
+        g.link(s, "width", lat, "width")
+        g.link(s, "height", lat, "height")
+        ks = g.add("KSampler", size=(300, 260), title="First frame", seed=7, steps=f["steps"], cfg=f["cfg"],
+                   sampler_name=f["sampler"], scheduler=f["scheduler"], denoise=1.0)
+        g.link(mo[0], mo[1], ks, "model")
+        g.link(pos[0], pos[1], ks, "positive")
+        g.link(neg[0], neg[1], ks, "negative")
+        g.link(lat, "LATENT", ks, "latent_image")
+        dec = g.add("VAEDecode", size=(200, 60))
+        g.link(ks, "LATENT", dec, "samples")
+        g.link(va[0], va[1], dec, "vae")
+    previz(g, d, init=(dec, "IMAGE"))
+    with g.block("3 · Render · Feedback Sampler", C_RENDER, col=3):
+        fb = g.add("Difforum_FeedbackSampler", size=(360, 460), **m["sampler"])
+        g.link(mo[0], mo[1], fb, "model")
+        g.link(va[0], va[1], fb, "vae")
+        g.link(pos[0], pos[1], fb, "positive")
+        g.link(neg[0], neg[1], fb, "negative")
+        g.link(dec, "IMAGE", fb, "init_image")
+        g.link(d, "direction", fb, "direction")
+        st = g.add("Difforum_FlowStabilize", size=(300, 130), strength=0.45)
+        g.link(fb, "frames", st, "frames")
+        rp = g.add("PreviewAny", size=(300, 200), title="Run report")
+        g.link(fb, "report", rp, "source")
+    up = upscale(g, (st, "frames"), col=4)
+    output(g, up, col=5, prefix=m["prefix"], fps_src=(s, "fps"))
+    return g
+
+
 def wf_feedback_2d():
     g, *_ = wf_feedback(readme=FEEDBACK_README)
     return g
@@ -2087,6 +2191,8 @@ WORKFLOWS = {
     "23_restyle_p_h3_image.json": wf_restyle_ph3,
     "24_restyle_flux1_lora.json": wf_restyle_flux1_lora,
     "25_restyle_flux2_klein.json": wf_restyle_flux2_klein,
+    "26_feedback_zimage.json": lambda: wf_feedback_modern("zimage"),
+    "27_feedback_flux1_lora.json": lambda: wf_feedback_modern("flux"),
 }
 
 

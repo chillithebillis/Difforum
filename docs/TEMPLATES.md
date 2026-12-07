@@ -29,6 +29,8 @@ Open them in ComfyUI from **Templates → Difforum**. Not sure where to start? S
 | 23 | `restyle_p_h3_image` | **P-H3-Image restyle**: the distilled 8-step schedule started part-way on every frame through the P-H3 engine | MiniMax H3 fl2va + P-H3-Image LoRA, text encoder, VAE |
 | 24 | `restyle_flux1_lora` | **Flux.1 + a style LoRA**: ink, retro anime, glass… with the union ControlNet on Control Maps | Flux.1 dev fp8 + LoRA + ControlNet union |
 | 25 | `restyle_flux2_klein` | **Flux.2 Klein 4B**: the fast restyle, 4 steps, about 0.25 s/frame | Flux.2 Klein 4B + Qwen3 4B + Flux.2 VAE |
+| 26 | `feedback_zimage` | **Classic Deforum loop on Z-Image Turbo**: camera, energy and prompt travel, calm settings (untested on Cloud yet) | Z-Image Turbo + Qwen3 4B + ae VAE |
+| 27 | `feedback_flux1_lora` | **Classic Deforum loop on Flux.1 dev + a style LoRA** (untested on Cloud yet) | Flux.1 dev + a style LoRA |
 
 Templates 22 and 24 run through **Control Maps**: one depth normalisation for the
 whole clip (no per-frame pumping), flow-smoothed maps, a soft XDoG line and an

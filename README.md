@@ -69,7 +69,7 @@ hand_drawn…) and it carries across every renderer.
 | I want to… | Open | Needs |
 |---|---|---|
 | Try the Director with no model | **01** storyboard_no_model | a picture |
-| The classic Deforum flight | **02** feedback_sdxl | SDXL Turbo (keep it ≤ 768 px) |
+| The classic Deforum flight | **02** feedback_sdxl · **26** on Z-Image · **27** on Flux.1 + LoRA (new, being tested) | SDXL Turbo ≤ 768 px, Z-Image or Flux.1 |
 | Restyle footage I already have | **22** Z-Image (realistic) · **24** Flux.1 + LoRA (strong style) · **25** Flux.2 Klein (fast) | the model + a video |
 | Deforum look with smooth H3 motion | **11** h3_deforum_look | Z-Image + SDXL Turbo + MiniMax H3 |
 | H3 to follow my camera | **10** h3_multikeyframe_guides · **08** first/last frame | MiniMax H3 |
@@ -77,7 +77,7 @@ hand_drawn…) and it carries across every renderer.
 | Camera moves to music | **04** audio_reactive | an audio file |
 | Camera to After Effects / Blender | **09** camera_to_ae_blender | nothing |
 
-All 25, with what each one needs: **[docs/TEMPLATES.md](docs/TEMPLATES.md)**.
+All 27, with what each one needs: **[docs/TEMPLATES.md](docs/TEMPLATES.md)**.
 
 ## What we learned
 
@@ -106,7 +106,7 @@ These parts work, but not well enough yet:
 | | |
 |---|---|
 | [Field notes](docs/STUDY.md) | What we measured, with animated comparisons |
-| [Templates](docs/TEMPLATES.md) | All 25 templates and how they are laid out |
+| [Templates](docs/TEMPLATES.md) | All 27 templates and how they are laid out |
 | [Features](docs/FEATURES.md) | Looks, Restyle, keys, pictures, scripts, the Deforum engine, the node list |
 | [Recipes](docs/EXAMPLES.md) | Ten short projects with shot scripts |
 | [Bridges](docs/BRIDGES.md) | MiniMax H3, LTX-2, depth, After Effects, Blender |
