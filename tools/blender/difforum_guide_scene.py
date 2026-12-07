@@ -19,8 +19,8 @@ import os
 import random
 import sys
 
-import bmesh
 import bpy
+import bmesh  # after bpy: the bpy module provides it
 from mathutils import Vector
 
 OUT = os.environ.get("DIFFORUM_OUT", bpy.path.abspath("//") or os.path.join(os.path.expanduser("~"), "difforum_guide"))
@@ -195,29 +195,52 @@ scn.camera = cam
 cam.rotation_mode = "XYZ"
 maze_c = Vector((x0 + CELLS * CELL / 2, CELLS * CELL / 2, 0))
 
-# keys: (frame, location, rotation XYZ degrees, lens)
-keys = [
-    (1, (0, -29, 1.6), (90, 0, 0), 24),
-    (60, (2.0, -18, 1.6), (90, 0, 8), 24),
-    (110, (-1.5, -7, 1.5), (88, 0, -6), 22),
-    (140, (0, 3.0, 1.5), (88, 0, 0), 20),          # exits the tunnel into the corridor
-    (165, (0, 8.0, 2.6), (72, 0, 0), 20),           # crane starts: rise + tilt down
-    (205, (0, 14, 24), (25, 0, 90), 28),            # half way: tilting, rolling
-    (240, (maze_c.x, maze_c.y, 46), (0, 0, 180), 32),  # zenith over the maze centre
-]
-for f, loc, rot, lens in keys:
-    scn.frame_set(f)
+# 1) Through the tunnel the camera rides the tunnel's own centre line (sampled from the curve),
+#    looking along it, so it never touches the walls. 2) It carries on straight down the first
+#    corridor. 3) Then the crane: straight up 45 m, tilting to the zenith and rolling half a turn.
+TUNNEL_END = 132
+seg = [0.0]
+for a, b in zip(verts[:-1], verts[1:]):
+    seg.append(seg[-1] + (b - a).length)
+total = seg[-1]
+
+
+def on_path(t):
+    """Point and tangent at arc length t along the tunnel centre line."""
+    t = max(0.0, min(total, t))
+    k = max(1, next((n for n, v in enumerate(seg) if v >= t), len(seg) - 1))
+    a, b = verts[k - 1], verts[k]
+    u = 0.0 if seg[k] == seg[k - 1] else (t - seg[k - 1]) / (seg[k] - seg[k - 1])
+    return a.lerp(b, u), (b - a).normalized()
+
+
+def key(f, loc, rot, lens):
     cam.location = loc
     cam.rotation_euler = [math.radians(a) for a in rot]
     cam.keyframe_insert("location", frame=f)
     cam.keyframe_insert("rotation_euler", frame=f)
     cam_data.lens = lens
     cam_data.keyframe_insert("lens", frame=f)
-for fc in list(cam.animation_data.action.fcurves if hasattr(cam.animation_data.action, "fcurves")
-              else []):
-    for kp in fc.keyframe_points:
-        kp.interpolation = "BEZIER"
-        kp.easing = "EASE_IN_OUT"
+
+
+prev_yaw = 0.0
+for f in range(1, TUNNEL_END + 1, 2):
+    x = (f - 1) / (TUNNEL_END - 1)
+    ease = x * x * (3 - 2 * x) * 0.35 + x * 0.65          # gentle start, steady glide
+    p, _ = on_path(ease * total)
+    ahead, _ = on_path(ease * total + 5.0)                 # look at a point 5 m down the tunnel
+    d = ahead - p
+    yaw = math.degrees(math.atan2(-d.x, d.y)) if d.length > 1e-3 else prev_yaw
+    prev_yaw = yaw
+    key(f, (p.x, p.y, 1.6), (90, 0, yaw), 24 - 2 * x)
+keys = [
+    (140, (0, 2.0, 1.6), (89, 0, 0), 22),           # out of the tunnel, into the straight corridor
+    (165, (0, 8.0, 2.6), (72, 0, 0), 20),           # crane starts: rise + tilt down
+    (205, (0, 14, 24), (25, 0, 90), 28),            # half way: tilting, rolling
+    (240, (maze_c.x, maze_c.y, 46), (0, 0, 180), 32),  # zenith over the maze centre
+]
+for f, loc, rot, lens in keys:
+    key(f, loc, rot, lens)
 
 # --------------------------------------------------------------------------- line + words
 # A glowing line runs ahead of the camera through the tunnel (write-on along the path),
@@ -230,14 +253,16 @@ line_cu.bevel_factor_mapping_end = "SPLINE"
 line = link(bpy.data.objects.new("guide_line", line_cu), C_LINE)
 line.location.z = -0.9                     # runs along the tunnel floor
 line.data.materials.append(GLOW)
-line_cu.bevel_factor_end = 0.0
+line_cu.bevel_factor_mapping_start = "SPLINE"
+# the head runs ahead of the camera, the tail follows just under it
+line_cu.bevel_factor_end = 0.15
 line_cu.keyframe_insert("bevel_factor_end", frame=1)
 line_cu.bevel_factor_end = 1.0
-line_cu.keyframe_insert("bevel_factor_end", frame=135)
+line_cu.keyframe_insert("bevel_factor_end", frame=100)
 line_cu.bevel_factor_start = 0.0
-line_cu.keyframe_insert("bevel_factor_start", frame=120)
+line_cu.keyframe_insert("bevel_factor_start", frame=1)
 line_cu.bevel_factor_start = 1.0
-line_cu.keyframe_insert("bevel_factor_start", frame=175)
+line_cu.keyframe_insert("bevel_factor_start", frame=150)
 
 word_objs = []
 spans = [(178, 198, 210), (211, 234, 240)]  # one word at a time, centred  # (write starts, written by, dissolve done)
