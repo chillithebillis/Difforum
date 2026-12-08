@@ -1122,7 +1122,7 @@ Save <piece>.models.json (models, LoRAs, ControlNets, render settings, prompts).
 
 | input | type | default | notes |
 |---|---|---|---|
-| `filename_prefix` | STRING | SUTTAM/DIFFORUM/WORKS/PIECE/PIECE | Same prefix as the Save Video node; .models.json is added. |
+| `filename_prefix` | STRING | video/difforum | Same prefix as the Save Video node; .models.json is added. |
 | `trigger` *(optional)* | * |  | Any output, so this runs after the render. |
 
 **Outputs:** `manifest` (STRING)

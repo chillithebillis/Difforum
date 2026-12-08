@@ -59,7 +59,7 @@ class DifforumManifest:
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "filename_prefix": ("STRING", {"default": "SUTTAM/DIFFORUM/WORKS/PIECE/PIECE",
+                "filename_prefix": ("STRING", {"default": "video/difforum",
                                     "tooltip": "Same prefix as the Save Video node; .models.json is added."}),
             },
             "optional": {"trigger": ("*", {"tooltip": "Any output, so this runs after the render."})},
