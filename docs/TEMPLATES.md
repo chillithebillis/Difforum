@@ -32,6 +32,7 @@ Open them in ComfyUI from **Templates → Difforum**. Not sure where to start? S
 | 26 | `feedback_zimage` | **Classic Deforum loop on Z-Image Turbo**: camera, energy and prompt travel, calm settings (untested on Cloud yet) | Z-Image Turbo + Qwen3 4B + ae VAE |
 | 27 | `feedback_flux1_lora` | **Classic Deforum loop on Flux.1 dev + a style LoRA** (untested on Cloud yet) | Flux.1 dev + a style LoRA |
 | 28 | `restyle_blender_guide` | **Direct in Blender, paint in Difforum**: a Blender scene's exact depth and line/word mask hold the structure while Z-Image restyles it with prompt travel. Scene builder: `tools/blender/difforum_guide_scene.py` | Z-Image Turbo + Fun ControlNet Union + three guide videos |
+| 29 | `restyle_footage_matte` | **Restyle footage with a subject matte**: template 22 plus a black / white matte of the subject (a swing, a hand with a knife) so it keeps its shape and motion while the world changes. Make the matte with SAM 3.1 or `tools/matte_video.py` (rembg) | Z-Image Turbo + Fun ControlNet Union + a matte video |
 
 Templates 22 and 24 run through **Control Maps**: one depth normalisation for the
 whole clip (no per-frame pumping), flow-smoothed maps, a soft XDoG line and an

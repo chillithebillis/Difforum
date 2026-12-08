@@ -78,6 +78,7 @@ EXTERNAL = {
                                   [("MODEL", "MODEL")]),
     "EmptyLTXVLatentVideo": ([], ["width", "height", "length", "batch_size"], [("LATENT", "LATENT")]),
     "MarkdownNote": ([], ["text"], []),
+    "ImageToMask": ([("image", "IMAGE")], ["channel"], [("MASK", "MASK")]),
     "BatchImagesNode": ([("images.image0", "IMAGE"), ("images.image1", "IMAGE"), ("images.image2", "IMAGE")],
                         [], [("IMAGE", "IMAGE")]),
     # MiniMax H3 (ComfyUI core) - names match the official templates
@@ -2066,8 +2067,9 @@ def _manifest(g, src, prefix):
         g.link(src[0], src[1], mf, "trigger")
 
 
-def wf_restyle_zimage():
-    g = Graph("22 · Restyle with Z-Image Turbo + Fun ControlNet (engine)")
+def wf_restyle_zimage(matte=False):
+    g = Graph("29 · Restyle footage with a subject matte (Z-Image + Fun ControlNet)" if matte
+              else "22 · Restyle with Z-Image Turbo + Fun ControlNet (engine)")
     control(g, "## Z-Image Turbo restyle, structure held per frame\n\nThe **Engine · Fun Control** repaints "
             "every frame with Z-Image Turbo and applies the Fun ControlNet Union (model patch) with that "
             "frame's depth and line map, so `denoise` 0.7-0.9 re-imagines the look and keeps the shapes.\n\n"
@@ -2079,6 +2081,22 @@ def wf_restyle_zimage():
             "- `cache_name` = resume: frames are saved as they are made; a re-run skips them.\n"
             "- `ranges`: per-range cadence / seed / denoise (hybrid precise + boil).", size=(480, 360))
     gc, dmap, lmap, _cmb = _source_and_depth(g)
+    mk = None
+    if matte:
+        with g.block("1b · Subject matte", C_FILL, col=1, row=1):
+            g.note("## Subject matte\n\nA black / white video, white = subject (the swing, the hand and "
+                   "the knife...). Make it with SAM 3.1, or with rembg on any machine: "
+                   "`python tools/matte_video.py clip.mp4 matte.mp4`.\n\n"
+                   "- Control Maps: full line on the subject, softer depth around it.\n"
+                   "- Restyle `mask_feedback` 0.8: the subject carries its own previous frame, so it "
+                   "stays on the footage's motion while the background is free to change.",
+                   size=(380, 240))
+            lv = g.add("LoadVideo", size=(360, 420), title="Subject matte", file="matte.mp4", upload="image")
+            mg = g.add("GetVideoComponents", size=(260, 120))
+            g.link(lv, "VIDEO", mg, "video")
+            mk = g.add("ImageToMask", size=(260, 80), channel="red")
+            g.link(mg, "images", mk, "image")
+        g.link(mk, "MASK", dmap[0], "mask")
     with g.block(B_MODELS, C_MODELS, col=0, row=1):
         un = g.add("UNETLoader", size=(360, 90), unet_name="z_image_turbo_int8_convrot.safetensors",
                    weight_dtype="default")
@@ -2101,9 +2119,12 @@ def wf_restyle_zimage():
         g.link(mp, "MODEL_PATCH", en, "model_patch")
         g.link(dmap[0], dmap[1], en, "control_1")
         g.link(lmap[0], lmap[1], en, "control_2")
-        rs = g.add("Difforum_Restyle", size=(360, 640), style="animatediff boil", denoise=0.8, steps=8, cfg=1.0,
-                   sampler_name="res_multistep", scheduler="simple", cadence=3, tween="flow", long_edge=1024,
-                   cache_name="zimage_restyle")
+        rs = g.add("Difforum_Restyle", size=(360, 640), style="clean restyle" if matte else "animatediff boil",
+                   denoise=0.8, steps=8, cfg=1.0, sampler_name="res_multistep", scheduler="simple", cadence=3,
+                   tween="flow", long_edge=1024, cache_name="zimage_matte" if matte else "zimage_restyle",
+                   mask_feedback=0.8 if matte else 0.7)
+        if mk:
+            g.link(mk, "MASK", rs, "mask")
         g.link(gc, "images", rs, "video")
         g.link(ms, "MODEL", rs, "model")
         g.link(va, "VAE", rs, "vae")
@@ -2116,6 +2137,10 @@ def wf_restyle_zimage():
     output(g, up, col=4, prefix="video/difforum_zimage", audio=(gc, "audio"), fps_src=(gc, "fps"))
     _manifest(g, (rs, "frames"), "video/difforum_zimage")
     return g
+
+
+def wf_restyle_zimage_matte():
+    return wf_restyle_zimage(matte=True)
 
 
 def wf_restyle_ph3():
@@ -2281,6 +2306,7 @@ WORKFLOWS = {
     "26_feedback_zimage.json": lambda: wf_feedback_modern("zimage"),
     "27_feedback_flux1_lora.json": lambda: wf_feedback_modern("flux"),
     "28_restyle_blender_guide.json": wf_restyle_blender_guide,
+    "29_restyle_footage_matte.json": wf_restyle_zimage_matte,
 }
 
 

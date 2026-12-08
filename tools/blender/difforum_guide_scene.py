@@ -271,7 +271,7 @@ for i, word in enumerate(WORDS[:2]):
     td.body = word
     td.align_x, td.align_y = "CENTER", "CENTER"
     # the first word is written where the crane is looking mid-rise, the second at the zenith
-    width = 14.0 if i == 0 else 30.0
+    width = (14.0 if i == 0 else 30.0) * min(1.0, W / H * 0.85 + 0.15)   # narrower for 9:16
     td.size = min(7.0, width / (0.62 * max(len(word), 1)))
     tobj = link(bpy.data.objects.new(f"word_{i}_text", td), C_LINE)
     tobj.location = ((-8.5, 16.5, WALL_H + 0.4) if i == 0 else (maze_c.x, maze_c.y, WALL_H + 0.45))
